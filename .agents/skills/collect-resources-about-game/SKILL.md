@@ -154,7 +154,15 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" retry \
 
 不要生成空链接、`not-generated` 的 ready、假成功的 partial 或删除失败记录。远端交付脚本失败时，不要把它改写成 NotebookLM 生成失败，也不要继续声称该资源已交付；必须把脚本的非零退出、资源文件和可核查错误写入本次运行报告。普通生产失败可继续预检已返回的下一个 distinct candidate；明确配额阻断则停止当天，不消耗剩余 claim 位。claim 前的运行时不可用属于运行级阻塞，不伪造 candidate failure。
 
-每次运行结束输出结构化报告，至少区分：`preflight_status`、`attempted`、`ready`、`failed`、`skipped`、`remaining_today` 和 `stop_reason`。若候选列表是 `[]`，只在预检命令本身成功且状态为 `no_candidate` 时这样报告；如果通道失败，报告错误本身。
+每次运行结束把完整报告写入本轮的 `batch-report.json`。报告至少区分 `preflight_status`、`attempted`、`ready`、`failed`、`skipped`、`remaining_today` 和 `stop_reason`。即使预检失败或提前停止也要留报告。候选列表只有在预检成功且状态为 `no_candidate` 时才写 `[]`。通道失败时写明实际错误。
+
+## 给你的汇报
+
+每轮结束按全局规则写中文简报，参考《简明技术中文规范》约 80% 的风格。先给结果和入口，再说待办。
+
+- 先说现在能看什么。列出本轮已核对可用的内容名称和查看入口。视频可在 PWE App 的「Learn」观看时写明。已交付到队列、还不能直接查看的资料写明状态。没有新增可用内容时直接说明。查询失败时写明无法确认。
+- 再说还有什么没完成。用日常语言说清待处理或失败的事项、原因和下一步。需要本人判断的费用或其他不确定性，简短写明。
+- 末尾只给一个「查看本轮报告」链接，指向本机本轮实际存在、可读的 `batch-report.json`。命令、内部编号、文件大小、校验值、详细日志和清理回执留在报告中。若报告落盘失败，说明原因。
 
 ## 可选私人学习视频（2026-11-10 無涘要求）
 
