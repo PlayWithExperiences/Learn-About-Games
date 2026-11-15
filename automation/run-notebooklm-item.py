@@ -25,6 +25,8 @@ import sys
 import time
 import urllib.request
 import hashlib
+from collections import Counter
+from collections.abc import Mapping
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -416,7 +418,9 @@ def card_age_minutes(text: str) -> float | None:
     return float(num) * {"分钟": 1, "小时": 60, "天": 1440}[m.group("unit")]
 
 
-def find_new_card(icon: str, known: set[tuple[str, str]], cards: list[str]) -> tuple[str, int] | None:
+def find_new_card(icon: str, known: Mapping[tuple[str, str], int], cards: list[str], *,
+                  baseline_at: float | None = None, now: float | None = None,
+                  age_slack_min: float = 5.0) -> tuple[str, int] | None:
     """Locate this run's new artifact card and its position among same-title matches.
 
     Returns (title, match_n) where match_n is 1-based: the new card is the match_n-th
@@ -425,11 +429,26 @@ def find_new_card(icon: str, known: set[tuple[str, str]], cards: list[str]) -> t
 
     A new card can share its exact (icon, title) with a historical card (observed
     2026-09-23: a fresh mind map titled exactly like one from three days earlier, in a
-    notebook holding 114 cards). The baseline is a set, so a known key with one more
-    live occurrence than the baseline held means a new card arrived; the occurrence is
-    picked by the unread badge first (a fresh card was never opened) and by youngest
-    relative age second. Without a surplus occurrence an old same-title card is never
-    mistaken for the new one.
+    notebook holding 114 cards). The baseline therefore holds one COUNT per key, not a
+    mere presence flag: a key with one more live occurrence than the baseline recorded
+    means a new card arrived; the occurrence is picked by the unread badge first (a fresh
+    card was never opened) and by youngest relative age second.
+
+    Counting is the whole point. Until 2026-11-15 the baseline was a set, so a title the
+    notebook ALREADY held twice could never be told apart from a title that had just
+    grown a second copy: `len(raws) - 1 >= 1` stayed true on every read and the FIRST
+    matching key won even when it was a 12-day-old duplicate. Four consecutive items
+    (11-12, 11-13, 11-14, 11-15) were recorded as card-identity failures because the
+    wait returned the stale GDCA infographic card with `refreshes: 0` while the real
+    artifact was still generating.
+
+    The age guard is the second half. A panel that is mid-render can under-report the
+    baseline (Studio was read as 195 cards, then 186 one step later), which would leave
+    a phantom surplus. A card this run generated cannot be older than the elapsed window
+    since the baseline was taken, so a chosen card whose relative age exceeds that window
+    plus `age_slack_min` is not ours — keep looking instead of exporting the wrong
+    artifact. An unparsable age (absolute date, "昨天") counts as old here: a fresh card
+    always carries 刚刚/N 分钟前.
     """
     occurrences: dict[tuple[str, str], list[str]] = {}
     for raw in cards:
@@ -442,17 +461,25 @@ def find_new_card(icon: str, known: set[tuple[str, str]], cards: list[str]) -> t
         if parsed[0] != icon or not parsed[1]:
             continue
         occurrences.setdefault(parsed, []).append(text)
+    window_min = None
+    if baseline_at is not None:
+        window_min = max(0.0, ((now if now is not None else time.time()) - baseline_at) / 60.0) \
+            + max(0.0, age_slack_min)
     for key, raws in occurrences.items():
-        if len(raws) - (1 if key in known else 0) < 1:
+        if len(raws) - int(known.get(key, 0)) < 1:
             continue
         title = key[1]
-        if key not in known:
+        if not known.get(key, 0):
             chosen = raws[0]
         else:
             unread = [r for r in raws if "未读" in r.split(title)[0]]
             pool = unread or raws
             ages = [(card_age_minutes(r), i) for i, r in enumerate(pool)]
             chosen = pool[min(ages, key=lambda a: (a[0] is None, a[0] or 0.0))[1]]
+        if window_min is not None:
+            age = card_age_minutes(chosen)
+            if age is None or age > window_min:
+                continue  # older than this item's generation window: not ours
         matches = [c.strip() for c in cards if title in c.strip()]
         return (title, matches.index(chosen) + 1)
     return None
@@ -473,7 +500,8 @@ def card_timeout() -> int:
     return int(os.environ.get("LAG_CARD_TIMEOUT_SEC", "2700"))
 
 
-def classify_cards(icon: str, known: set[tuple[str, str]], cards: list[str]) -> tuple[str, str]:
+def classify_cards(icon: str, known: Mapping[tuple[str, str], int], cards: list[str], *,
+                   baseline_at: float | None = None, now: float | None = None) -> tuple[str, str]:
     """Turn one Studio snapshot into a decision for the artifact we are waiting for.
 
     Returns (state, detail) with state in {ready, generating, failure, absent}.
@@ -500,17 +528,18 @@ def classify_cards(icon: str, known: set[tuple[str, str]], cards: list[str]) -> 
             # requested type, so waiting out the cap would hide the real reason (observed
             # 2026-09-15: "未能生成演示文稿。请试试其他内容。"). Only rows that were not in the
             # pre-generation baseline count, so an older error row cannot fail a fresh item.
-            if word and word in text and parsed not in known:
+            if word and word in text and not known.get(parsed, 0):
                 return ("failure", text[:200])
             continue
-    found = find_new_card(icon, known, cards)
+    found = find_new_card(icon, known, cards, baseline_at=baseline_at, now=now)
     if found is not None:
         return ("ready", found[0])
     return ("generating" if detail.startswith("still generating") else "absent", detail)
 
 
-def wait_for_card_events(icon: str, known: set[tuple[str, str]], *, timeout: float,
+def wait_for_card_events(icon: str, known: Mapping[tuple[str, str], int], *, timeout: float,
                          stale_after: float, poll: float, read_cards, refresh_cards,
+                         baseline_at: float | None = None,
                          clock=time.time, sleep=time.sleep, on_event=None) -> str:
     """Card wait as a pure decision walk, so tests replay it without a browser.
 
@@ -545,9 +574,9 @@ def wait_for_card_events(icon: str, known: set[tuple[str, str]], *, timeout: flo
             # the refresh path and say so if the cap runs out.
             cards = []
             last_read_error = str(exc)
-        state, detail = classify_cards(icon, known, cards)
+        state, detail = classify_cards(icon, known, cards, baseline_at=baseline_at, now=clock())
         if state == "ready":
-            found = find_new_card(icon, known, cards)
+            found = find_new_card(icon, known, cards, baseline_at=baseline_at, now=clock())
             match_n = found[1] if found is not None else 1
             if on_event:
                 on_event("card-ready", {"card": detail, "refreshes": refreshes, "match_n": match_n})
@@ -583,9 +612,9 @@ def wait_for_card_events(icon: str, known: set[tuple[str, str]], *, timeout: flo
                 last_read_error = str(exc)
             refreshes += 1
             last_refresh = clock()
-            state, detail = classify_cards(icon, known, refreshed)
+            state, detail = classify_cards(icon, known, refreshed, baseline_at=baseline_at, now=clock())
             if state == "ready":
-                found = find_new_card(icon, known, refreshed)
+                found = find_new_card(icon, known, refreshed, baseline_at=baseline_at, now=clock())
                 match_n = found[1] if found is not None else 1
                 if on_event:
                     on_event("card-ready", {"card": detail, "refreshes": refreshes,
@@ -608,8 +637,8 @@ def wait_for_card_events(icon: str, known: set[tuple[str, str]], *, timeout: flo
         sleep(poll)
 
 
-def wait_for_card(icon: str, known: set[tuple[str, str]], timeout: int | None = None,
-                  on_event=None) -> tuple[str, int]:
+def wait_for_card(icon: str, known: Mapping[tuple[str, str], int], timeout: int | None = None,
+                  on_event=None, baseline_at: float | None = None) -> tuple[str, int]:
     """Wait until a NEW card of the given icon type finishes generating.
 
     Returns (title, match_n): match_n positions the card among same-title matches for
@@ -629,7 +658,8 @@ def wait_for_card(icon: str, known: set[tuple[str, str]], timeout: int | None = 
         timeout=card_timeout() if timeout is None else timeout,
         stale_after=float(os.environ.get("LAG_CARD_STALE_SEC", "240")),
         poll=float(os.environ.get("LAG_CARD_POLL_SEC", "15")),
-        read_cards=studio_cards, refresh_cards=refresh_studio_list, on_event=capture)
+        read_cards=studio_cards, refresh_cards=refresh_studio_list, on_event=capture,
+        baseline_at=baseline_at)
     return (title, holder.get("match_n", 1))
 
 
@@ -733,7 +763,11 @@ def wait_plan_command() -> int:
     """Replay the card wait over recorded Studio snapshots; used by tests.
 
     Input (stdin): {"icon", "known": [[icon,title]...], "reads": [[card,...], ...],
-                    "timeout_sec", "stale_after_sec", "poll_sec"}
+                    "timeout_sec", "stale_after_sec", "poll_sec", "baseline_at"?}
+
+    `known` is a list whose duplicates are meaningful: it seeds the same per-key counts the
+    production baseline (a Counter over the pre-generation card list) holds, so a title the
+    notebook already contains twice stays "already known twice" during the replay.
     A "read" is one whole Studio snapshot. `refresh` re-reads the current snapshot (the
     page reload itself is what production does; the snapshot index still advances, which
     is how a frozen panel is modelled). Output: what the production decision walk did.
@@ -774,11 +808,12 @@ def wait_plan_command() -> int:
     payload: dict = {"reads": 0, "refreshes": 0, "events": events}
     try:
         title = wait_for_card_events(
-            plan["icon"], {tuple(x) for x in plan.get("known", [])},
+            plan["icon"], Counter(tuple(x) for x in plan.get("known", [])),
             timeout=float(plan.get("timeout_sec", 900)),
             stale_after=float(plan.get("stale_after_sec", 240)),
             poll=float(plan.get("poll_sec", 15)),
             read_cards=read_cards, refresh_cards=refresh_cards, clock=fake_clock, sleep=sleep,
+            baseline_at=(float(plan["baseline_at"]) if plan.get("baseline_at") is not None else None),
             on_event=lambda name, detail: events.append({"event": name, **detail}))
         payload.update({"result": "ready", "title": title, "reads": seen.count("read"),
                         "refreshes": seen.count("refresh")})
@@ -954,8 +989,13 @@ def main() -> int:
         while any(re.search(r"正在生成|生成中|Generating", c) for c in cards) and time.time() < idle_deadline:
             time.sleep(20)
             cards = studio_cards(require_items=True, what="pre-generation studio baseline")
-        cards_before = {parse_card(c) for c in cards}
-        item.note(stage, {"cards": len(cards_before),
+        cards_before = Counter(parse_card(c) for c in cards)
+        baseline_at = time.time()
+        duplicate_keys = sorted(k for k, n in cards_before.items() if n > 1)
+        item.note(stage, {"cards": sum(cards_before.values()),
+                          "distinct": len(cards_before),
+                          "duplicate_title_keys": duplicate_keys[:5],
+                          "baseline_at": dt.datetime.fromtimestamp(baseline_at).isoformat(timespec="seconds"),
                           "idle": not any(re.search(r"正在生成|生成中", c) for c in cards)})
 
         # 3) ensure the YouTube source is present (reuse it if a previous attempt already
@@ -1062,6 +1102,7 @@ def main() -> int:
             item.note(f"generate-{kind}", {"submitted": True})
         for kind in ("infographic", "mindmap", "slides"):
             card_title, match_n = wait_for_card(ICON[kind], cards_before, timeout=card_timeout(),
+                                                baseline_at=baseline_at,
                                                 on_event=lambda name, detail, k=kind: item.note(f"{k}-{name}", detail))
             item.cards[kind] = card_title
             item.match_n[kind] = match_n

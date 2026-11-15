@@ -220,4 +220,88 @@ describe('NotebookLM artifact card wait', () => {
     expect(result.result).toBe('failure');
     expect(result.message).toContain('was not ready after 60s');
   });
+
+  // 2026-11-12 → 2026-11-15 production loss: four consecutive items were recorded as
+  // card-identity failures because the wait returned a 12-day-old GDCA infographic with
+  // `refreshes: 0` while the real artifact was still generating. The notebook holds that
+  // stale title TWICE, and the pre-generation baseline used to be a set: `len(raws) - 1`
+  // therefore stayed >= 1 on every read, so the duplicated old title looked like a brand new
+  // card forever. The baseline must keep per-key counts.
+  it('ignores a duplicated historical title that the old set baseline kept mistaking for a new card', () => {
+    const staleA = 'stacked_bar_chart未读 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const staleB = 'stacked_bar_chart 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const duplicateKey: [string, string][] = [
+      ['stacked_bar_chart', '2024年GDC颁奖典礼指南'],
+      ['stacked_bar_chart', '2024年GDC颁奖典礼指南'],
+    ];
+    const blocked = waitPlan({
+      icon: 'stacked_bar_chart',
+      known: duplicateKey,
+      reads: [[staleA, staleB, 'tablet Culture Is The Source Code 1 个来源 · 17 小时前 more_vert']],
+      baseline_at: 1000,
+      timeout_sec: 60,
+      stale_after_sec: 3600,
+      poll_sec: 15,
+    });
+    expect(blocked.result).toBe('failure');
+    expect(blocked.title).toBeUndefined();
+    expect(blocked.message).toContain('was not ready after 60s');
+
+    // The same duplicated baseline must not block the item once ITS OWN card arrives.
+    const fresh = 'stacked_bar_chart未读 评估游戏的可玩性检验 1 个来源 · 刚刚 more_vert';
+    const ready = waitPlan({
+      icon: 'stacked_bar_chart',
+      known: duplicateKey,
+      reads: [[staleA, staleB, fresh]],
+      baseline_at: 1000,
+      timeout_sec: 60,
+      stale_after_sec: 3600,
+      poll_sec: 15,
+    });
+    expect(ready.result).toBe('ready');
+    expect(ready.title).toBe('评估游戏的可玩性检验');
+  });
+
+  // Studio was read as 195 cards and 186 cards one step apart, so a baseline can under-count.
+  // An under-counted duplicate leaves a phantom surplus; the age guard is what stops the
+  // stale copy from being exported in that case.
+  it('rejects a phantom surplus whose card is older than this item generation window', () => {
+    const staleA = 'stacked_bar_chart未读 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const staleB = 'stacked_bar_chart 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const result = waitPlan({
+      icon: 'stacked_bar_chart',
+      known: [['stacked_bar_chart', '2024年GDC颁奖典礼指南']],
+      reads: [[staleA, staleB]],
+      baseline_at: 1000,
+      timeout_sec: 60,
+      stale_after_sec: 3600,
+      poll_sec: 15,
+    });
+    expect(result.result).toBe('failure');
+    expect(result.title).toBeUndefined();
+  });
+
+  // A genuinely new card may still reuse an old title; counting plus the age guard must keep
+  // accepting it and must still position it for --match-n.
+  it('accepts a genuinely new card that reuses a duplicated historical title', () => {
+    const staleA = 'stacked_bar_chart未读 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const staleB = 'stacked_bar_chart 2024年GDC颁奖典礼指南 1 个来源 · 12 天前 more_vert';
+    const fresh = 'stacked_bar_chart未读 2024年GDC颁奖典礼指南 1 个来源 · 刚刚 more_vert';
+    const result = waitPlan({
+      icon: 'stacked_bar_chart',
+      known: [
+        ['stacked_bar_chart', '2024年GDC颁奖典礼指南'],
+        ['stacked_bar_chart', '2024年GDC颁奖典礼指南'],
+      ],
+      reads: [[staleA, staleB, fresh]],
+      baseline_at: 1000,
+      timeout_sec: 60,
+      stale_after_sec: 3600,
+      poll_sec: 15,
+    });
+    expect(result.result).toBe('ready');
+    expect(result.title).toBe('2024年GDC颁奖典礼指南');
+    const ready = result.events.find((e) => e.event === 'card-ready');
+    expect(ready?.match_n).toBe(3);
+  });
 });
