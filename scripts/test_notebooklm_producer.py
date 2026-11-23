@@ -175,10 +175,10 @@ class NotebookLMProducerTests(unittest.TestCase):
             self.assertEqual(result["candidates"][-1]["video_id"], "A0000000009")
             self.assertEqual(result["candidate_count"], 12)
             self.assertEqual(result["claimed_today"], 0)
-            self.assertEqual(result["remaining_today"], 10)
+            self.assertEqual(result["remaining_today"], 20)
             self.assertFalse(ledger_path.exists())
 
-    def test_preflight_rejects_batch_limits_outside_one_to_ten(self):
+    def test_preflight_rejects_batch_limits_outside_one_to_twenty(self):
         catalog = _catalog(_resource("resource-1", "https://www.youtube.com/watch?v=ABCDEFGHIJK"))
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
@@ -187,7 +187,7 @@ class NotebookLMProducerTests(unittest.TestCase):
             inbox = root / "inbox"
             inbox.mkdir()
 
-            for limit in (0, 11):
+            for limit in (0, 21):
                 with self.subTest(limit=limit), self.assertRaises(producer.ProducerError):
                     producer.preflight(catalog_path, inbox, root / "ledger.json", limit=limit, now=NOW)
 
@@ -224,14 +224,14 @@ class NotebookLMProducerTests(unittest.TestCase):
             self.assertEqual(claimed["resource_id"], selected["resource_id"])
             self.assertNotIn("youtube-ABCDEFGHIJK", producer.read_ledger(state_dir / "ledger.json")["entries"])
 
-    def test_claims_are_capped_at_ten_per_beijing_calendar_day(self):
+    def test_claims_are_capped_at_twenty_per_beijing_calendar_day(self):
         catalog = _catalog(
             *(
                 _resource(
                     f"resource-{index}",
                     f"https://www.youtube.com/watch?v=A{index:010d}",
                 )
-                for index in range(11)
+                for index in range(21)
             )
         )
         with tempfile.TemporaryDirectory() as temp_dir:
@@ -251,16 +251,16 @@ class NotebookLMProducerTests(unittest.TestCase):
                 NOW,
                 "asset-download failed",
             )
-            for candidate in candidates[1:10]:
+            for candidate in candidates[1:20]:
                 producer.claim_candidate(candidate, ledger_path, NOW, inbox_dir=inbox)
 
             with self.assertRaises(producer.ProducerError) as context:
-                producer.claim_candidate(candidates[10], ledger_path, NOW, inbox_dir=inbox)
+                producer.claim_candidate(candidates[20], ledger_path, NOW, inbox_dir=inbox)
 
-            self.assertIn("10", str(context.exception))
+            self.assertIn("20", str(context.exception))
             result = producer.preflight(catalog_path, inbox, ledger_path, limit=10, now=NOW)
             self.assertEqual(result["status"], "daily_limit_reached")
-            self.assertEqual(result["claimed_today"], 10)
+            self.assertEqual(result["claimed_today"], 20)
             self.assertEqual(result["remaining_today"], 0)
 
     def test_publish_ready_writes_metadata_and_is_idempotent(self):

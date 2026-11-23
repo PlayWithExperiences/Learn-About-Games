@@ -15,6 +15,9 @@ metadata:
 
 ## 跨 AI 入口
 
+- 私人视频阶段开始前，读取**本轮磁盘上的** `references/pwe-learning-video.md`。先在关闭生成对话框时隔离目标来源，再打开新的视频对话框，展开其来源选择器核对唯一条目。成片后在 Studio 卡片「更多 → 查看提示和来源」再次核对实际来源，通过才登记 `await-export`。从同一卡片的「更多 → 下载」导出，调用注册器检查实际浏览器下载目录和系统「下载」目录。浏览器事件超时和某个目录为空都不足以判定没有文件。
+- 例行批次的远端写入限于已授权的 AI-Life-Mentor 单条交付和既有素材上传。Learn About Games 本轮报告保留在本机。公开 LAG 主分支的推送或站点部署须有本人的具体授权。
+
 - 本文件所在的 `.agents/skills/collect-resources-about-game/` 是共享真源。支持 Agent Skills 的客户端应扫描项目级 `.agents/skills/`；不自动扫描的客户端，直接读取本文件。
 - `agents/openai.yaml` 只是 OpenAI/Codex 的可选界面元数据，不能承载业务规则。不得要求 `Skill` 工具、MCP 名称、某家客户端或某种模型才能执行本流程。
 - 各客户端只提供运行时适配：文件/终端、已登录浏览器、下载事件监听和上传器的具体调用方式可以不同；结果合同、状态、停止条件和证据要求不能不同。
@@ -56,8 +59,8 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" preflight \
 ### 1. 预检、授权与领取
 
 1. 开始前读取项目 `AGENTS.md`/`CLAUDE.md` 和 `ProjectInfo/ProjectProgress.md` 的相关段落，确认当前合同和阻塞；不需要为一次候选加载全部历史。
-2. 运行一次 `preflight --limit 10`，不写 ledger、不调用 NotebookLM。若返回 `daily_limit_reached` 或 `no_candidate`，原样报告并结束基本资源批次；仅当本次是既有私人学习例行任务且下方可选视频策略已启用时，再独立检查该阶段。不把基本资源无候选或 claim 用尽当成视频生成失败。
-3. 在当前任务和既有服务授权内的常规小批次调用自主执行；`--limit 10`、并发 1、自动重试 0 是本流程的保守执行默认，不是新增逐次审批门槛。保留 producer 实际每日 claim 限制、服务配额和用户明确停止条件；仅预计几百次以上超大规模调用、有依据的高额总费用风险、突破用户硬性金额上限或新增采购时先确认。费用放宽不扩大数据、任务、公开发布或对人操作权限。
+2. 运行一次 `preflight --limit 20`，不写 ledger、不调用 NotebookLM。若返回 `daily_limit_reached` 或 `no_candidate`，原样报告并结束基本资源批次；仅当本次是既有私人学习例行任务且下方可选视频策略已启用时，再独立检查该阶段。不把基本资源无候选或 claim 用尽当成视频生成失败。
+3. 在当前任务和既有服务授权内的常规小批次调用自主执行；`--limit 20`、并发 1、自动重试 0 是本流程的保守执行默认，不是新增逐次审批门槛。保留 producer 实际每日 claim 限制、服务配额和用户明确停止条件；仅预计几百次以上超大规模调用、有依据的高额总费用风险、突破用户硬性金额上限或新增采购时先确认。费用放宽不扩大数据、任务、公开发布或对人操作权限。
 4. 在第一次 claim 前完成**不消耗配额**的浏览器就绪检查。适配器必须返回：
    - `available`：已登录、可编辑的 NotebookLM 页面，来源面板和 Studio 控件均可用；
    - `unavailable`：浏览器/登录/页面/权限明确不可用；
@@ -69,7 +72,7 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" preflight \
 
 - 业务唯一键是 YouTube `video_id`，不是标题、文件名或时间戳。先检查本机 ledger、INBOX 和可查询的远端/消费 marker。
 - `claimed`、`generating`、`ready`、`delivering`、`consumed`、`failed`、`partial` 都是该视频的留痕；未经用户明确要求，不自动重置、重跑或换平台重试。
-- 每个北京时间自然日最多 10 次 distinct claim，失败 claim 也计入；逐条串行、并发 1、自动重试 0。普通单候选失败后才可继续预检已返回的下一个不同候选；NotebookLM 明确命中某类当日配额时立即记录 `quota_block` 并停止当天剩余批次。
+- 每个北京时间自然日最多 20 次 distinct claim，失败 claim 也计入；逐条串行、并发 1、自动重试 0。普通单候选失败后才可继续预检已返回的下一个不同候选；NotebookLM 明确命中某类当日配额时立即记录 `quota_block` 并停止当天剩余批次。
 - `claim`、`fail`、`publish` 使用 producer 提供的原子接口。候选被 claim 后，必须最终留下 `ready` 或带阶段/原因的 `failed`/`partial`，不能删除 ledger 条目制造“从未尝试”。
 - 只有用户明确授权时才允许显式重跑 `failed`/`partial`；使用 producer 的 `retry` 接口并提供准确的 `previous-generation-run-id`。它会保留旧失败尝试、重新计入当天 claim 上限，且不会改变普通 `claim` 的自动去重护栏。
 
@@ -166,6 +169,6 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" retry \
 
 ## 可选私人学习视频（2026-11-10 無涘要求）
 
-無涘明确要求 Learn 优先复用 NotebookLM 的视频转化，把已有材料做成可刷的学习内容；这是私人学习媒体补充，不是公开发布任务。既有例行收集任务完成基本批次后，读取 AI-Life-Mentor `learning/plan.json` 的 `media_policy.video.enabled`：开启时加载 [私人视频交付](references/pwe-learning-video.md)，由 Learner 在已有服务内执行有界补充，当前默认每天最多1个新视频、串行、零自动重做。只有检查/预检、修管线、只收集原文等明确窄请求不触发视频阶段；策略缺失/关闭也不触发。
+無涘明确要求 Learn 优先复用 NotebookLM 的视频转化，把已有材料做成可刷的学习内容；这是私人学习媒体补充，不是公开发布任务。既有例行收集任务完成基本批次后，读取 AI-Life-Mentor `learning/plan.json` 的 `media_policy.video.enabled`：开启时加载 [私人视频交付](references/pwe-learning-video.md)，由 Learner 在已有服务内逐条补充，以 NotebookLM 当前账号的实际用量／配额提示为准，不另设每天一条上限；保持串行、零自动重做，遇真实配额阻断立即停止并记录。只有检查/预检、修管线、只收集原文等明确窄请求不触发视频阶段；策略缺失/关闭也不触发。
 
 视频生成、私有文件注册和失败记录独立于原四项资产的v2合同；不重领已有资源、不重写其ready/consumed状态、不上传公开图床、不分享Notebook、不另建排程。不把媒介生成等同本人理解或接受；视频内容保留来源和AI身份。既有07:40任务直接读取本技能，因此无需启用已暂停的Codex任务或旧launchd任务。

@@ -23,7 +23,11 @@ from urllib.parse import parse_qs, urlparse
 
 BEIJING = timezone(timedelta(hours=8))
 DEFAULT_STATE_DIR = Path.home() / ".local" / "state" / "learn-about-games" / "notebooklm-daily"
-DAILY_BATCH_LIMIT = 10
+# Raised 2026-11-23 at 無涘's request: the account now runs on the Ultra plan, where one
+# resource costs roughly 3% of the daily NotebookLM allowance instead of ~25%, so the old
+# 10-claim cap no longer matched the real capacity. 20 claims/day keeps the same serial,
+# zero-retry discipline with room for the larger allowance.
+DAILY_BATCH_LIMIT = 20
 READY_CONTRACT_VERSION = 2
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
