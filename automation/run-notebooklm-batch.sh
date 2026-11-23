@@ -13,7 +13,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 STATE_DIR="${LAG_NOTEBOOKLM_STATE_DIR:-$HOME/.local/state/learn-about-games/notebooklm-daily}"
 INBOX="${LAG_AI_MENTOR_ROOT:-/Users/haodong/Documents/GitHub/AI-Life-Mentor}/notebooklm-resources"
-MAX_ITEMS="${1:-10}"
+MAX_ITEMS="${1:-20}"
 LOG_DIR="$STATE_DIR/runs"
 mkdir -p "$LOG_DIR"
 

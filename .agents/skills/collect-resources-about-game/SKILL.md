@@ -41,10 +41,10 @@ STATE_DIR    = producer 的持久化状态目录；未指定时使用 producer �
 python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" preflight \
   --catalog "$PROJECT_ROOT/src/data/resources.json" \
   --inbox "$INBOX" \
-  --limit 10
+  --limit 20
 ```
 
-如使用自定义状态目录，额外传 `--state-dir "$STATE_DIR"`。保存这次预检的原始 JSON；它是本批次唯一候选清单。`ready_to_claim` 表示有候选，`daily_limit_reached` 表示北京时间自然日的 10 次 claim 已满，`no_candidate` 表示有效查询后确实没有未留痕候选。命令失败、查询不可用或路径不可读是错误，不是 `no_candidate`。
+如使用自定义状态目录，额外传 `--state-dir "$STATE_DIR"`。保存这次预检的原始 JSON；它是本批次唯一候选清单。`ready_to_claim` 表示有候选，`daily_limit_reached` 表示北京时间自然日的 20 次 claim 已满，`no_candidate` 表示有效查询后确实没有未留痕候选。命令失败、查询不可用或路径不可读是错误，不是 `no_candidate`。
 
 ## Director 不变量
 
