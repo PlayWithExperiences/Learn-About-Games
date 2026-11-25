@@ -169,6 +169,6 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" retry \
 
 ## 可选私人学习视频（2026-11-10 無涘要求）
 
-無涘明确要求 Learn 优先复用 NotebookLM 的视频转化，把已有材料做成可刷的学习内容；这是私人学习媒体补充，不是公开发布任务。既有例行收集任务完成基本批次后，读取 AI-Life-Mentor `learning/plan.json` 的 `media_policy.video.enabled`：开启时加载 [私人视频交付](references/pwe-learning-video.md)，由 Learner 在已有服务内逐条补充，以 NotebookLM 当前账号的实际用量／配额提示为准，不另设每天一条上限；保持串行、零自动重做，遇真实配额阻断立即停止并记录。只有检查/预检、修管线、只收集原文等明确窄请求不触发视频阶段；策略缺失/关闭也不触发。
+無涘明确要求 Learn 优先复用 NotebookLM 的视频转化，把已有材料做成可刷的学习内容；这是私人学习媒体补充，不是公开发布任务。既有例行收集任务完成基本批次后，读取 AI-Life-Mentor `learning/plan.json` 的 `media_policy.video.enabled`：开启时加载 [私人视频交付](references/pwe-learning-video.md)，由 Learner 在已有服务内逐条补充，以 NotebookLM 当前账号的实际用量／配额提示为准。2026-11-25 無涘 决定：视频阶段与图文条数一致，每天最多 20 条（Ultra 后一条视频约占 2% 额度）；仍保持串行、零自动重做，遇真实配额阻断立即停止并记录。批量链见 `automation/run-learning-video-batch.mjs`。只有检查/预检、修管线、只收集原文等明确窄请求不触发视频阶段；策略缺失/关闭也不触发。
 
 视频生成、私有文件注册和失败记录独立于原四项资产的v2合同；不重领已有资源、不重写其ready/consumed状态、不上传公开图床、不分享Notebook、不另建排程。不把媒介生成等同本人理解或接受；视频内容保留来源和AI身份。既有07:40任务直接读取本技能，因此无需启用已暂停的Codex任务或旧launchd任务。

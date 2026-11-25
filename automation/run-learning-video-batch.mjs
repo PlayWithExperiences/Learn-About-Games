@@ -1,0 +1,330 @@
+#!/usr/bin/env node
+// Drive the private Learning-video stage for several resources, one at a time.
+//
+// Usage: node automation/run-learning-video-batch.mjs --max 4 [--plan-file P] [--inbox D]
+//
+// Why this exists: the collect skill has no "one video per day" cap (media_policy says so),
+// but the chain is a dozen UI steps per video. Doing them by hand does not scale to 20 a day.
+// This driver repeats the same validated sequence: next candidate -> isolate its single source
+// -> generate in the Studio dialog -> wait for the new card -> verify the card's own source ->
+// download -> register -> read back from the Learn API.
+//
+// Contract kept: serial (concurrency 1), zero automatic retries, stop on a real quota block,
+// never regenerate an existing or failed video, never upload the result publicly.
+import { execFileSync } from 'node:child_process'
+import { readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+const ROOT = path.resolve(HERE, '..')
+const PORT = process.env.LAG_CDP_PORT || '9223'
+const HARNESS = process.env.LAG_PWE_HARNESS || '/Users/haodong/Documents/GitHub/PWE-Harness'
+const MENTOR = process.env.LAG_MENTOR_ROOT || '/Users/haodong/Documents/GitHub/AI-Life-Mentor'
+const DOWNLOADS = path.join(homedir(), 'Downloads')
+const LEARN_API = process.env.LAG_LEARN_API || 'http://127.0.0.1:8791/api/learn'
+
+const args = process.argv.slice(2)
+const opt = (name, fallback) => {
+  const i = args.indexOf(name)
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback
+}
+const MAX = Number(opt('--max', '1'))
+const PLAN = opt('--plan-file', path.join(MENTOR, 'learning', 'plan.json'))
+const INBOX = opt('--inbox', path.join(MENTOR, 'notebooklm-resources'))
+
+// Child adapters read the same CDP endpoint; without this they fall back to 9222 and fail.
+const CHILD_ENV = { ...process.env, LAG_CDP_PORT: PORT }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const log = (tag, payload) => console.log(`[${tag}]`, JSON.stringify(payload))
+
+function ringVideo(args) {
+  const out = execFileSync('node', [path.join(HARNESS, 'scripts', 'learning-video.mjs'), ...args], {
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    env: CHILD_ENV,
+  })
+  const line = out.trim().split('\n').filter(Boolean).pop()
+  return JSON.parse(line)
+}
+
+let ws
+async function connect() {
+  const res = await fetch(`http://127.0.0.1:${PORT}/json/list`)
+  const targets = await res.json()
+  const page = targets.find((t) => t.type === 'page' && (t.url || '').includes('notebook.google.com'))
+  if (!page) throw new Error('notebook page not found on the CDP endpoint')
+  ws = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    ws.addEventListener('open', resolve, { once: true })
+    ws.addEventListener('error', reject, { once: true })
+    setTimeout(() => reject(new Error('ws timeout')), 15000)
+  })
+  await evaluate(`(() => true)()`, { awaitPromise: false, timeout: 15000 })
+  // Playwright keeps downloads outside ~/Downloads unless the browser is told otherwise; without
+  // this the file lands where the driver cannot see it and the export looks like a failure.
+  await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS, eventsEnabled: true })
+}
+
+let seq = 0
+function cdp(method, params, timeout = 30000) {
+  const id = ++seq
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`cdp ${method} timeout`)), timeout)
+    const onMessage = (event) => {
+      let msg
+      try {
+        msg = JSON.parse(typeof event.data === 'string' ? event.data : Buffer.from(event.data).toString())
+      } catch {
+        return
+      }
+      if (msg.id !== id) return
+      clearTimeout(timer)
+      ws.removeEventListener('message', onMessage)
+      if (msg.error) return reject(new Error(msg.error.message))
+      resolve(msg.result)
+    }
+    ws.addEventListener('message', onMessage)
+    ws.send(JSON.stringify({ id, method, params }))
+  })
+}
+
+function evaluate(expression, { awaitPromise = true, timeout = 60000 } = {}) {
+  const id = ++seq
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('cdp timeout')), timeout)
+    const onMessage = (event) => {
+      let msg
+      try {
+        msg = JSON.parse(typeof event.data === 'string' ? event.data : Buffer.from(event.data).toString())
+      } catch {
+        return
+      }
+      if (msg.id !== id) return
+      clearTimeout(timer)
+      ws.removeEventListener('message', onMessage)
+      if (msg.error) return reject(new Error(msg.error.message))
+      if (msg.result?.exceptionDetails) {
+        return reject(new Error(msg.result.exceptionDetails.exception?.description || 'evaluate failed'))
+      }
+      resolve(msg.result?.result?.value)
+    }
+    ws.addEventListener('message', onMessage)
+    ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true, awaitPromise } }))
+  })
+}
+
+const CARD_TEXT = `const t=(e)=>(e&&e.textContent||'').replace(/\\s+/g,' ').trim();
+const cards=[...document.querySelector('studio-panel').querySelectorAll('[class*=artifact-item]')];
+const videos=cards.map(t).filter(x=>/^videocam/.test(x));`
+
+async function videoCards() {
+  return evaluate(`(() => { ${CARD_TEXT} return {videos, busy: cards.map(t).filter(x=>/正在生成|生成中/.test(x)).length}; })()`)
+}
+
+async function isolate(title) {
+  const out = execFileSync('node', [path.join(HERE, 'browser', 'nblm-isolate-source.cjs'), title, '--settle-ms=3000'], {
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+    env: CHILD_ENV,
+  })
+  const line = out.trim().split('\n').filter(Boolean).pop() || ''
+  if (!/ISOLATED:/.test(line)) throw new Error(`isolate failed: ${line.slice(0, 120)}`)
+  return line
+}
+
+async function submitGeneration() {
+  return evaluate(`(async() => {
+    const t=(e)=>(e&&e.textContent||'').replace(/\\s+/g,' ').trim();
+    const btn=[...document.querySelectorAll('button,[role=button]')].find(b=>/视频概览/.test(t(b)));
+    if(!btn) return {ok:false, reason:'no video-overview button'};
+    btn.click(); await new Promise(r=>setTimeout(r,4500));
+    const dlg=[...document.querySelectorAll('[role=dialog]')].filter(d=>d.getBoundingClientRect().width>200).pop();
+    if(!dlg) return {ok:false, reason:'no dialog'};
+    const text=t(dlg);
+    const gen=[...dlg.querySelectorAll('button')].find(b=>/立即生成/.test(t(b))&&!b.disabled);
+    if(!gen) return {ok:true, submitted:false, quotaOnly:/稍后生成/.test(text), sourceLabel:(text.match(/(\\d+) 个来源/)||[])[0]||null};
+    gen.click(); await new Promise(r=>setTimeout(r,3000));
+    return {ok:true, submitted:true, sourceLabel:(text.match(/(\\d+) 个来源/)||[])[0]||null};
+  })()`, { timeout: 90000 })
+}
+
+async function waitForCard(baseline, budgetMs) {
+  const known = new Set(baseline)
+  const deadline = Date.now() + budgetMs
+  while (Date.now() < deadline) {
+    const { videos = [], busy = 0 } = (await videoCards()) || {}
+    const fresh = videos.filter((v) => !known.has(v))
+    if (fresh.length > 0 && busy === 0) {
+      const text = fresh[0]
+      const title = text.replace(/^videocam(未读)?\s*/, '').split(/\s+\d+:\d\d\s/)[0].trim()
+      const duration = (text.match(/\b(\d{1,2}:\d{2})\b/) || [])[1] || null
+      return { title, duration, text }
+    }
+    await sleep(30000)
+  }
+  return null
+}
+
+async function verifySource(cardTitle, expectedTitle) {
+  return evaluate(`(async () => {
+    const t=(e)=>(e&&e.textContent||'').replace(/\\s+/g,' ').trim();
+    for(const d of [...document.querySelectorAll('[role=dialog]')].filter(x=>x.getBoundingClientRect().width>200)){
+      const cb=[...d.querySelectorAll('button,[role=button]')].find(b=>/^(close)$|关闭对话框/i.test((b.getAttribute('aria-label')||t(b)).trim()));
+      if(cb){ cb.click(); await new Promise(r=>setTimeout(r,800)); }
+    }
+    const card=[...document.querySelector('studio-panel').querySelectorAll('[class*=artifact-item]')].find(c=>t(c).includes(${JSON.stringify(cardTitle)}));
+    if(!card) return {ok:false, reason:'card missing'};
+    const more=[...card.querySelectorAll('button,[role=button]')].find(b=>/more_vert|更多/.test((b.getAttribute('aria-label')||'')+t(b)));
+    if(!more) return {ok:false, reason:'no more menu'};
+    more.click(); await new Promise(r=>setTimeout(r,1800));
+    const item=[...document.querySelectorAll('[role=menuitem],button,[role=button]')].find(b=>/查看提示和来源|提示和来源/.test(t(b)));
+    if(!item) return {ok:false, reason:'no source item'};
+    item.click(); await new Promise(r=>setTimeout(r,4000));
+    const dlg=[...document.querySelectorAll('[role=dialog]')].filter(d=>d.getBoundingClientRect().width>200).pop();
+    const text=dlg?t(dlg):'';
+    return {ok:true, hasExpected:text.includes(${JSON.stringify(expectedTitle)}), text:text.slice(0,200)};
+  })()`, { timeout: 90000 })
+}
+
+async function triggerDownload(cardTitle) {
+  return evaluate(`(async () => {
+    const t=(e)=>(e&&e.textContent||'').replace(/\\s+/g,' ').trim();
+    for(const d of [...document.querySelectorAll('[role=dialog]')].filter(x=>x.getBoundingClientRect().width>200)){
+      const cb=[...d.querySelectorAll('button,[role=button]')].find(b=>/^(close)$|关闭对话框/i.test((b.getAttribute('aria-label')||t(b)).trim()));
+      if(cb){ cb.click(); await new Promise(r=>setTimeout(r,800)); }
+    }
+    const card=[...document.querySelector('studio-panel').querySelectorAll('[class*=artifact-item]')].find(c=>t(c).includes(${JSON.stringify(cardTitle)}));
+    if(!card) return {ok:false, reason:'card missing'};
+    const more=[...card.querySelectorAll('button,[role=button]')].find(b=>/more_vert|更多/.test((b.getAttribute('aria-label')||'')+t(b)));
+    more.click(); await new Promise(r=>setTimeout(r,2000));
+    const menu=[...document.querySelectorAll('[role=menu]')].filter(m=>m.getBoundingClientRect().width>0).pop();
+    const dl=menu?[...menu.querySelectorAll('[role=menuitem],button,li')].find(b=>/下载/.test(t(b))):null;
+    if(!dl) return {ok:false, reason:'no download item'};
+    dl.click(); await new Promise(r=>setTimeout(r,1500));
+    return {ok:true};
+  })()`, { timeout: 90000 })
+}
+
+function newestMp4(since, titleFragment) {
+  let best = null
+  for (const name of readdirSync(DOWNLOADS)) {
+    if (!name.endsWith('.mp4')) continue
+    // Chrome first writes "Unconfirmed <n>.crdownload" and only names the file when it finishes,
+    // so match on recency first and fall back to the title fragment.
+    if (titleFragment && !name.includes(titleFragment) && statSync(path.join(DOWNLOADS, name)).mtimeMs < since) continue
+    const full = path.join(DOWNLOADS, name)
+    const st = statSync(full)
+    if (st.mtimeMs >= since && (!best || st.mtimeMs > best.mtimeMs)) best = { file: full, mtimeMs: st.mtimeMs, bytes: st.size }
+  }
+  return best
+}
+
+async function learnStatus(id) {
+  try {
+    const res = await fetch(`${LEARN_API}?refresh=1`)
+    if (!res.ok) return null
+    const body = await res.json()
+    return (body?.data?.learningVideos || []).find((v) => v.id === id) || null
+  } catch {
+    return null
+  }
+}
+
+async function one() {
+  const pick = ringVideo(['next', '--plan-file', PLAN, '--inbox', INBOX])
+  if (pick.status !== 'ready_to_generate') {
+    log('no-candidate', { status: pick.status })
+    return { stop: true, reason: pick.status }
+  }
+  const cand = pick.candidate
+  log('candidate', { id: cand.id, title: cand.title.slice(0, 70), resource_file: path.basename(cand.resource_file || '') })
+
+  ringVideo(['begin', '--id', cand.id, '--resource-file', cand.resource_file])
+  log('begin', { id: cand.id, status: 'generating' })
+
+  log('isolate', { kept: isolate(cand.title) })
+  const before = (await videoCards())?.videos || []
+  const submitted = await submitGeneration()
+  if (!submitted?.ok) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', `dialog failed: ${submitted?.reason}`])
+    return { failed: cand.id, reason: submitted?.reason }
+  }
+  if (!submitted.submitted) {
+    const reason = submitted.quotaOnly ? 'quota_block: dialog offered only 稍后生成' : 'dialog did not offer 立即生成'
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', reason])
+    log('quota-block', { id: cand.id, reason })
+    return { stop: true, reason: 'quota_block(video)' }
+  }
+  log('submitted', { id: cand.id, sourceLabel: submitted.sourceLabel })
+
+  const card = await waitForCard(before, 20 * 60 * 1000)
+  if (!card) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', 'no new video card appeared within 20 minutes'])
+    return { failed: cand.id, reason: 'card_timeout' }
+  }
+  log('card', { title: card.title, duration: card.duration })
+
+  const verify = await verifySource(card.title, cand.title)
+  if (!verify?.ok || !verify.hasExpected) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'verification', '--reason', `card source mismatch: ${JSON.stringify(verify).slice(0, 160)}`])
+    return { failed: cand.id, reason: 'source_mismatch' }
+  }
+  log('source-ok', { card: card.title })
+
+  ringVideo(['await-export', '--id', cand.id, '--resource-file', cand.resource_file,
+    '--title', card.title, '--duration-label', card.duration || '0:59', '--source-count', '1',
+    '--source-url', cand.source_url || ''])
+
+  const startedAt = Date.now() - 5000
+  const dl = await triggerDownload(card.title)
+  if (!dl?.ok) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `download trigger failed: ${dl?.reason}`])
+    return { failed: cand.id, reason: 'download_trigger' }
+  }
+  let file = null
+  for (let i = 0; i < 60; i += 1) {
+    file = newestMp4(startedAt, card.title)
+    if (file) break
+    await sleep(5000)
+  }
+  if (!file) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', 'no mp4 appeared in Downloads within 5 minutes'])
+    return { failed: cand.id, reason: 'download_missing' }
+  }
+  log('downloaded', { file: path.basename(file.file), bytes: file.bytes })
+
+  const done = ringVideo(['complete', '--id', cand.id, '--resource-file', cand.resource_file,
+    '--file', file.file, '--source-count', '1', '--source-url', cand.source_url || ''])
+  const readback = await learnStatus(cand.id)
+  log('ready', { id: cand.id, bytes: done.bytes, duration_seconds: done.duration_seconds, learn: readback?.status || 'unknown' })
+  if (!readback || readback.status !== 'ready') return { failed: cand.id, reason: 'learn_readback_not_ready' }
+  return { ready: cand.id }
+}
+
+async function main() {
+  await connect()
+  const ready = []
+  const failed = []
+  let stopReason = null
+  for (let i = 0; i < MAX; i += 1) {
+    const outcome = await one()
+    if (outcome.ready) ready.push(outcome.ready)
+    if (outcome.failed) failed.push({ id: outcome.failed, reason: outcome.reason })
+    if (outcome.stop) {
+      stopReason = outcome.reason
+      break
+    }
+    await sleep(5000)
+  }
+  ws?.close()
+  log('done', { ready: ready.length, failed: failed.length, stop_reason: stopReason, ready_ids: ready, failures: failed })
+  process.exit(stopReason || failed.length ? 0 : 0)
+}
+
+main().catch(async (err) => {
+  try { ws?.close() } catch {}
+  console.error('VIDEO_BATCH_FAIL:', err.message)
+  process.exit(1)
+})
