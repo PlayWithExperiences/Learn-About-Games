@@ -7,6 +7,11 @@
 # failures are recorded by the item runner through the producer's `fail`; the driver
 # then moves to the next distinct candidate rather than retrying the same one.
 #
+# The page degrades on long runs: measured 2026-11-23 and 2026-11-24, after roughly a dozen
+# items the Studio panel stops rendering (cards=0) and every later artifact read fails while
+# still consuming a claim. The driver therefore reopens the browser every LAG_RESTART_EVERY
+# items (default 6, measured safe) and checks that the panel renders again before continuing.
+#
 # Usage: run-notebooklm-batch.sh [max-items]
 set -uo pipefail
 
@@ -17,7 +22,69 @@ MAX_ITEMS="${1:-20}"
 LOG_DIR="$STATE_DIR/runs"
 mkdir -p "$LOG_DIR"
 
-echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS"
+BROWSER_DIR="$ROOT/automation/browser"
+PROFILE="${LAG_BROWSER_PROFILE:-$HOME/.local/state/learn-about-games/browser-profile}"
+CDP_PORT="${LAG_CDP_PORT:-9223}"
+RESTART_EVERY="${LAG_RESTART_EVERY:-6}"
+
+cdp_up() { curl --silent --max-time 2 "http://127.0.0.1:$CDP_PORT/json/version" >/dev/null 2>&1; }
+
+wait_cdp_up() {  # $1 = seconds to wait
+  local deadline=$(( $(date +%s) + $1 ))
+  while [[ "$(date +%s)" -lt "$deadline" ]]; do cdp_up && return 0; sleep 1; done
+  return 1
+}
+
+studio_renders() {  # assert the Studio panel actually renders cards, not just that the port is open
+  local out
+  out=$(LAG_CDP_PORT="$CDP_PORT" node "$BROWSER_DIR/nblm-studio-list.cjs" --json 2>/dev/null) || return 1
+  printf '%s' "$out" | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if len(d.get("artifacts") or [])>0 else 1)' 2>/dev/null
+}
+
+open_browser() {
+  local url="${1:-}"
+  LAG_BROWSER_PROFILE="$PROFILE" LAG_CDP_PORT="$CDP_PORT" \
+    nohup node "$BROWSER_DIR/launch.cjs" $url >/dev/null 2>&1 &
+  wait_cdp_up 90 || { echo "BROWSER_UP_TIMEOUT port=$CDP_PORT"; return 1; }
+  local tries=0
+  while [[ "$tries" -lt 6 ]]; do
+    sleep 5
+    studio_renders && { echo "BROWSER_RENDER_OK port=$CDP_PORT"; return 0; }
+    tries=$(( tries + 1 ))
+  done
+  echo "BROWSER_RENDER_FAILED port=$CDP_PORT (Studio panel not rendering after 6 checks)"
+  return 1
+}
+
+restart_browser() {
+  echo "BROWSER_RESTART $(date '+%H:%M:%S') after $processed items"
+  pkill -f "user-data-dir=$PROFILE" >/dev/null 2>&1
+  local deadline=$(( $(date +%s) + 30 ))
+  while [[ "$(date +%s)" -lt "$deadline" ]]; do cdp_up || break; sleep 1; done
+  cdp_up && { echo "BROWSER_RESTART_FAILED port still open"; return 1; }
+  open_browser "$NOTEBOOK_URL" || return 1
+  echo "BROWSER_RESTART_OK $(date '+%H:%M:%S')"
+  return 0
+}
+
+NOTEBOOK_URL="${LAG_NOTEBOOK_URL:-$(python3 - "$ROOT" <<'PYNOTE'
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("item_runner", Path(sys.argv[1]) / "automation" / "run-notebooklm-item.py")
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+print(mod.NOTEBOOK_URL)
+PYNOTE
+)}"
+
+echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY"
+
+# Reuse a browser that is already up; otherwise open one on the production notebook.
+if cdp_up; then
+  echo "BROWSER_REUSE port=$CDP_PORT"
+else
+  open_browser "$NOTEBOOK_URL" || { echo "BATCH_STOP browser_unavailable"; exit 3; }
+fi
 
 processed=0
 while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
@@ -47,6 +114,14 @@ while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
   fi
 
   processed=$((processed + 1))
+
+  if [[ "$processed" -lt "$MAX_ITEMS" && $(( processed % RESTART_EVERY )) -eq 0 ]]; then
+    if ! restart_browser; then
+      echo "BATCH_STOP browser_restart_failed (panel did not come back)"
+      break
+    fi
+  fi
+
   sleep 5
 done
 
