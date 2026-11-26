@@ -123,6 +123,21 @@ async function videoCards() {
   return evaluate(`(() => { ${CARD_TEXT} return {videos, busy: cards.map(t).filter(x=>/正在生成|生成中/.test(x)).length}; })()`)
 }
 
+function listSourceTitles() {
+  try {
+    const out = execFileSync('node', [path.join(HERE, 'browser', 'nblm-list-sources.cjs')], {
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      env: CHILD_ENV,
+    })
+    const payload = JSON.parse(out.trim().split('\n').filter(Boolean).pop())
+    const titles = payload.titles || payload.sources || []
+    return Array.isArray(titles) ? titles : null
+  } catch {
+    return null // unknown: let isolate decide rather than skipping the candidate
+  }
+}
+
 async function isolate(title) {
   const out = execFileSync('node', [path.join(HERE, 'browser', 'nblm-isolate-source.cjs'), title, '--settle-ms=3000'], {
     encoding: 'utf8',
@@ -150,19 +165,26 @@ async function submitGeneration() {
   })()`, { timeout: 90000 })
 }
 
-async function waitForCard(baseline, budgetMs) {
+async function findMatchingCard(candidateTitle, baseline, budgetMs) {
+  // A card can land late and belong to the previous candidate, so every fresh card is checked
+  // against its own "提示和来源" panel before it is accepted. Foreign cards are skipped, not failed.
   const known = new Set(baseline)
+  const rejected = new Set()
   const deadline = Date.now() + budgetMs
   while (Date.now() < deadline) {
     const { videos = [], busy = 0 } = (await videoCards()) || {}
-    const fresh = videos.filter((v) => !known.has(v))
+    const fresh = videos.filter((v) => !known.has(v) && !rejected.has(v))
     if (fresh.length > 0 && busy === 0) {
-      const text = fresh[0]
-      const title = text.replace(/^videocam(未读)?\s*/, '').split(/\s+\d+:\d\d\s/)[0].trim()
-      const duration = (text.match(/\b(\d{1,2}:\d{2})\b/) || [])[1] || null
-      return { title, duration, text }
+      for (const text of fresh) {
+        const title = text.replace(/^videocam(未读)?\s*/, '').split(/\s+\d+:\d\d\s/)[0].trim()
+        const duration = (text.match(/\b(\d{1,2}:\d{2})\b/) || [])[1] || null
+        const verify = await verifySource(title, candidateTitle)
+        if (verify?.ok && verify.hasExpected) return { title, duration, text }
+        rejected.add(text)
+        log('card-not-mine', { card: title, matched: !!verify?.hasExpected })
+      }
     }
-    await sleep(30000)
+    await sleep(20000)
   }
   return null
 }
@@ -241,10 +263,25 @@ async function one() {
   const cand = pick.candidate
   log('candidate', { id: cand.id, title: cand.title.slice(0, 70), resource_file: path.basename(cand.resource_file || '') })
 
+  const titles = listSourceTitles()
+  if (titles && !titles.includes(cand.title)) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason',
+      'the notebook holds no source with this exact title; the video needs the source imported again'])
+    log('source-missing', { id: cand.id, notebook_sources: titles.length })
+    return { failed: cand.id, reason: 'source_not_in_notebook' }
+  }
+
   ringVideo(['begin', '--id', cand.id, '--resource-file', cand.resource_file])
   log('begin', { id: cand.id, status: 'generating' })
 
-  log('isolate', { kept: isolate(cand.title) })
+  try {
+    isolate(cand.title)
+    log('isolate', { ok: true })
+  } catch (err) {
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', `isolate failed: ${String(err.message).slice(0, 160)}`])
+    log('isolate-failed', { id: cand.id })
+    return { failed: cand.id, reason: 'isolate_failed' }
+  }
   const before = (await videoCards())?.videos || []
   const submitted = await submitGeneration()
   if (!submitted?.ok) {
@@ -259,18 +296,12 @@ async function one() {
   }
   log('submitted', { id: cand.id, sourceLabel: submitted.sourceLabel })
 
-  const card = await waitForCard(before, 20 * 60 * 1000)
+  const card = await findMatchingCard(cand.title, before, 25 * 60 * 1000)
   if (!card) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', 'no new video card appeared within 20 minutes'])
+    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', 'no card with this source appeared within 25 minutes'])
     return { failed: cand.id, reason: 'card_timeout' }
   }
   log('card', { title: card.title, duration: card.duration })
-
-  const verify = await verifySource(card.title, cand.title)
-  if (!verify?.ok || !verify.hasExpected) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'verification', '--reason', `card source mismatch: ${JSON.stringify(verify).slice(0, 160)}`])
-    return { failed: cand.id, reason: 'source_mismatch' }
-  }
   log('source-ok', { card: card.title })
 
   ringVideo(['await-export', '--id', cand.id, '--resource-file', cand.resource_file,
