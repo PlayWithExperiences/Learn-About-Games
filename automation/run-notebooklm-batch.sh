@@ -22,6 +22,7 @@ MAX_ITEMS="${1:-20}"
 LOG_DIR="$STATE_DIR/runs"
 mkdir -p "$LOG_DIR"
 
+processed=0
 BROWSER_DIR="$ROOT/automation/browser"
 PROFILE="${LAG_BROWSER_PROFILE:-$HOME/.local/state/learn-about-games/browser-profile}"
 CDP_PORT="${LAG_CDP_PORT:-9223}"
@@ -57,7 +58,7 @@ open_browser() {
 }
 
 restart_browser() {
-  echo "BROWSER_RESTART $(date '+%H:%M:%S') after $processed items"
+  echo "BROWSER_RESTART $(date '+%H:%M:%S') after ${processed:-0} items"
   pkill -f "user-data-dir=$PROFILE" >/dev/null 2>&1
   local deadline=$(( $(date +%s) + 30 ))
   while [[ "$(date +%s)" -lt "$deadline" ]]; do cdp_up || break; sleep 1; done
@@ -79,14 +80,16 @@ PYNOTE
 
 echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY"
 
-# Reuse a browser that is already up; otherwise open one on the production notebook.
-if cdp_up; then
+# Reuse only a browser that really shows the notebook and renders the panel. A leftover Chrome
+# from an earlier run answers on the CDP port with no notebook page, which used to make the
+# first item fail as "deck_unavailable" without any claim.
+if cdp_up && studio_renders; then
   echo "BROWSER_REUSE port=$CDP_PORT"
 else
-  open_browser "$NOTEBOOK_URL" || { echo "BATCH_STOP browser_unavailable"; exit 3; }
+  if cdp_up; then echo "BROWSER_STALE (no rendering notebook page), reopening"; fi
+  restart_browser || open_browser "$NOTEBOOK_URL" || { echo "BATCH_STOP browser_unavailable"; exit 3; }
 fi
 
-processed=0
 while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
   preflight=$(python3 "$ROOT/scripts/notebooklm_producer.py" preflight \
       --catalog "$ROOT/src/data/resources.json" --inbox "$INBOX" \
