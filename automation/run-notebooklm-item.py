@@ -41,13 +41,17 @@ SPLITTER = ROOT / "automation" / "notebooklm-split-answer.py"
 AI_ROOT = Path(os.environ.get("LAG_AI_MENTOR_ROOT", "/Users/haodong/Documents/GitHub/AI-Life-Mentor"))
 INBOX = AI_ROOT / "notebooklm-resources"
 PICGO = os.environ.get("LAG_PICGO_URL", "http://127.0.0.1:36677/upload")
-# Production NotebookLM notebook written into result JSON. Rotated 2026-10-12: 2ce16a4b hit
-# the source-count limit (verified 10-11 and 10-12, "此笔记本已达到来源数量上限"); 880ad454 is
-# not a reusable production notebook (set aside 2026-09-10 for source mixing). Override with
-# LAG_NOTEBOOK_URL when rotating again; do not delete sources the old notebook still serves.
+# Production NotebookLM notebook written into result JSON. Rotation history:
+# - 2026-09-10: 880ad454 set aside (source mixing), not reusable.
+# - 2026-10-12: 2ce16a4b hit the source-count limit ("此笔记本已达到来源数量上限").
+# - 2026-11-27: c8090f54 rotated out after ~478 studio cards and 148 sources made the app so
+#   slow that exports failed en masse (deck downloads stuck as partial files, asset capture got
+#   no 200 body, mindmap export timed out on CDP). The old notebook is kept as-is: existing
+#   assets still reference its sources, so do not delete them.
+# Override with LAG_NOTEBOOK_URL when rotating again.
 NOTEBOOK_URL = os.environ.get(
     "LAG_NOTEBOOK_URL",
-    "https://notebook.google.com/notebook/c8090f54-827f-47ce-8b60-b59acc95f9fe")
+    "https://notebook.google.com/notebook/a136176d-c17c-4466-8f0b-c7b5f314c5f1")
 
 ICON = {"infographic": "stacked_bar_chart", "mindmap": "flowchart", "slides": "tablet"}
 # Wording NotebookLM uses in an artifact card that failed to generate; used to fail fast
