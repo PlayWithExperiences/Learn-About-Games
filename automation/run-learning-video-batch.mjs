@@ -120,7 +120,9 @@ const cards=[...document.querySelector('studio-panel').querySelectorAll('[class*
 const videos=cards.map(t).filter(x=>/^videocam/.test(x));`
 
 async function videoCards() {
-  return evaluate(`(() => { ${CARD_TEXT} return {videos, busy: cards.map(t).filter(x=>/正在生成|生成中/.test(x)).length}; })()`)
+  // A notebook with dozens of cards re-renders slowly; one CDP round-trip can exceed the default
+  // timeout while a video is still being written (2026-11-28: the batch died twice here).
+  return evaluate(`(() => { ${CARD_TEXT} return {videos, busy: cards.map(t).filter(x=>/正在生成|生成中/.test(x)).length}; })()`, { timeout: 120000 })
 }
 
 function listSourceTitles() {
@@ -172,13 +174,29 @@ async function findMatchingCard(candidateTitle, baseline, budgetMs) {
   const rejected = new Set()
   const deadline = Date.now() + budgetMs
   while (Date.now() < deadline) {
-    const { videos = [], busy = 0 } = (await videoCards()) || {}
+    let snapshot = null
+    try {
+      snapshot = await videoCards()
+    } catch (err) {
+      // Keep polling: a stalled round-trip says nothing about the card that is still rendering.
+      log('poll-retry', { error: String(err.message).slice(0, 80) })
+      await sleep(20000)
+      continue
+    }
+    const { videos = [], busy = 0 } = snapshot || {}
     const fresh = videos.filter((v) => !known.has(v) && !rejected.has(v))
     if (fresh.length > 0 && busy === 0) {
       for (const text of fresh) {
         const title = text.replace(/^videocam(未读)?\s*/, '').split(/\s+\d+:\d\d\s/)[0].trim()
         const duration = (text.match(/\b(\d{1,2}:\d{2})\b/) || [])[1] || null
-        const verify = await verifySource(title, candidateTitle)
+        let verify = null
+        try {
+          verify = await verifySource(title, candidateTitle)
+        } catch (err) {
+          // Unverified is not the same as foreign: retry this card next round instead of rejecting it.
+          log('verify-retry', { card: title, error: String(err.message).slice(0, 80) })
+          continue
+        }
         if (verify?.ok && verify.hasExpected) return { title, duration, text }
         rejected.add(text)
         log('card-not-mine', { card: title, matched: !!verify?.hasExpected })
@@ -265,8 +283,15 @@ async function one() {
 
   const titles = listSourceTitles()
   if (titles && !titles.includes(cand.title)) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason',
-      'the notebook holds no source with this exact title; the video needs the source imported again'])
+    // The rotated notebook only holds sources imported since 2026-11-27, so backlog materials
+    // usually have none. Record it and move on; a refused `fail` (unknown or already-ready id)
+    // must not kill the whole batch (2026-11-28).
+    try {
+      ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason',
+        'the notebook holds no source with this exact title; the video needs the source imported again'])
+    } catch (err) {
+      log('source-missing-fail-refused', { id: cand.id, error: String(err.message).slice(0, 120) })
+    }
     log('source-missing', { id: cand.id, notebook_sources: titles.length })
     return { failed: cand.id, reason: 'source_not_in_notebook' }
   }

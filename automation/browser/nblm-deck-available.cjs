@@ -72,9 +72,27 @@ const port = process.env.LAG_CDP_PORT || '9222';
           }
         }
         if (!btn) return { available: false, reason: 'slides create button not reachable', generateButtons: -1 };
+        const visibleDialog = () => [...document.querySelectorAll('[role=dialog]')]
+          .filter(d => d.getBoundingClientRect().width > 0).pop();
+        // The first click after a fresh page load can land on a not-yet-hydrated button and
+        // open nothing (2026-11-28: this blocked every claim on a freshly rotated notebook,
+        // while the same dialog opened fine a few minutes later). A second click spends no
+        // quota — the probe only opens and closes the dialog — but a throttled deck still
+        // reports its own wording below, so this cannot mask a real block.
         btn.click();
-        await new Promise(r => setTimeout(r, 4000));
-        const dlg = [...document.querySelectorAll('[role=dialog]')].filter(d => d.getBoundingClientRect().width > 0).pop();
+        let dlg = visibleDialog();
+        for (let i = 0; i < 4 && !dlg; i++) {
+          await new Promise(r => setTimeout(r, 1500));
+          dlg = visibleDialog();
+        }
+        if (!dlg) {
+          const again = findBtn();
+          if (again) again.click();
+          for (let i = 0; i < 6 && !dlg; i++) {
+            await new Promise(r => setTimeout(r, 1500));
+            dlg = visibleDialog();
+          }
+        }
         if (!dlg) return { available: false, reason: 'slides dialog did not open', generateButtons: -1 };
         const text = txt(dlg);
         const n = [...document.querySelectorAll('button')].filter(b => /立即生成/.test(txt(b))).length;

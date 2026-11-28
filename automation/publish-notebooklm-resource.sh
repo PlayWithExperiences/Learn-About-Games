@@ -85,7 +85,126 @@ fi
 if [[ "$resource_already_committed" != true ]]; then
   git -C "$ai_root" commit -m "feat: publish NotebookLM resource $resource_id"
 fi
-git -C "$ai_root" push origin main
+# The inbox remote also receives other writers (site pipeline, other sessions), so a push can
+# be rejected even though this commit is fine. Retry once on top of the remote: rebase the
+# single-resource commit, re-check that the commit still touches exactly that one file, push.
+#
+# When other sessions also left unpushed commits in this shared worktree, the range cannot be
+# pushed without publishing their work (2026-11-28). Then deliver this one file from a
+# throwaway worktree based on origin/main: only this round's inbox JSON is published, nobody
+# else's commit is pushed or rewritten, and the shared worktree is not touched.
+deliver_in_clean_worktree() {
+  # NB: zsh ties the array `path` to PATH, so a local variable named `path` would empty
+  # PATH inside this function (mktemp/git then report 'command not found'). Use `rel`.
+  local tmp wt staged parent rc=0 rel pending
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/lag-deliver.XXXXXX")" || return 1
+  wt="$tmp/wt"
+  if ! git -C "$ai_root" worktree add --detach "$wt" origin/main >/dev/null 2>&1; then
+    rm -rf "$tmp"
+    echo "临时交付工作树创建失败" >&2
+    return 1
+  fi
+  # Publish every inbox resource still pending locally, not only this item's file, so an
+  # earlier undelivered ready file is not stranded by a later successful delivery.
+  pending="$(git -C "$ai_root" -c core.quotePath=false diff --name-only origin/main HEAD | grep '^notebooklm-resources/' || true)"
+  if [[ -z "${pending//$'\n'/}" ]]; then
+    pending="$relative_path"
+  fi
+  while IFS= read -r rel; do
+    [[ -n "$rel" ]] || continue
+    mkdir -p "$wt/$(dirname "$rel")"
+    cp "$ai_root/$rel" "$wt/$rel"
+    git -C "$wt" add -- "$rel"
+  done <<< "$pending"
+  staged="$(git -C "$wt" diff --cached --name-only)"
+  if [[ -z "$staged" ]] || printf '%s\n' "$staged" | grep -vq '^notebooklm-resources/'; then
+    git -C "$ai_root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+    rm -rf "$tmp"
+    echo "临时交付工作树暂存的文件不是 inbox 资源：$staged" >&2
+    return 1
+  fi
+  if ! git -C "$wt" commit -q -m "feat: publish NotebookLM resource $resource_id"; then
+    git -C "$ai_root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+    rm -rf "$tmp"
+    echo "临时交付工作树提交失败" >&2
+    return 1
+  fi
+  parent="$(git -C "$wt" rev-parse HEAD)"
+  git -C "$wt" push origin HEAD:main || rc=$?
+  git -C "$ai_root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+  rm -rf "$tmp"
+  if [[ "$rc" != "0" ]]; then
+    echo "临时工作树推送失败（commit $parent）" >&2
+    return 1
+  fi
+  git -C "$ai_root" fetch origin main
+  echo "已从临时工作树推送单一资源提交：$parent" >&2
+  return 0
+}
+
+push_or_rebase() {
+  local out pending foreign
+  # Other sessions share this worktree and can leave their own unpushed commits in the range.
+  # Publishing them would mix someone else's work into this delivery, and replaying them needs
+  # a clean tree these sessions do not keep. When that is the case, publish only the pending
+  # inbox files from a clean worktree and leave the shared branch alone.
+  if git -C "$ai_root" fetch origin main --quiet 2>/dev/null; then
+    pending="$(git -C "$ai_root" -c core.quotePath=false diff --name-only origin/main HEAD)"
+    foreign="$(printf '%s\n' "$pending" | grep -v '^notebooklm-resources/' | grep -v '^$' || true)"
+    if [[ -n "$foreign" ]]; then
+      echo "待推送范围含其他会话的提交，改用临时工作树只交付 inbox 文件：$(printf '%s' "$foreign" | head -3 | tr '\n' ' ')" >&2
+      deliver_in_clean_worktree
+      return $?
+    fi
+  fi
+  if out="$(git -C "$ai_root" push origin main 2>&1)"; then
+    printf '%s\n' "$out"
+    return 0
+  fi
+  printf '%s\n' "$out" >&2
+  if ! printf '%s' "$out" | grep -Eq 'rejected|non-fast-forward|fetch first'; then
+    echo "推送失败且不是远端前进导致，不自动重推" >&2
+    return 1
+  fi
+  echo "远端已前进，fetch + rebase 后重推一次" >&2
+  git -C "$ai_root" fetch origin main
+  # Other sessions keep this worktree dirty with unrelated edits, and a rebase refuses to run
+  # on a dirty tree (2026-11-28: the delivery of one item failed here, and the pending commit
+  # could not be replayed). Autostash those edits for the duration of the replay, but only
+  # when the incoming changes touch none of the dirty paths — otherwise the pop could
+  # conflict and strand someone else's uncommitted work.
+  local dirty incoming overlap
+  dirty="$(git -C "$ai_root" -c core.quotePath=false status --porcelain --untracked-files=no | sed 's/^...//' | sort -u)"
+  incoming="$(git -C "$ai_root" -c core.quotePath=false diff --name-only HEAD origin/main | sort -u)"
+  overlap="$(comm -12 <(printf '%s\n' "$dirty") <(printf '%s\n' "$incoming"))"
+  if [[ -n "${overlap//$'\n'/}" ]]; then
+    echo "脏工作树与远端改动重叠，改用临时工作树只交付本文件" >&2
+    deliver_in_clean_worktree
+    return $?
+  fi
+  git -C "$ai_root" rebase --autostash origin/main
+  # A previous item can leave one ready file behind as its own commit, so the range may hold
+  # several pending resources. Every path in origin/main..HEAD must still be an inbox resource.
+  local changed
+  changed="$(git -C "$ai_root" diff --name-only origin/main HEAD)"
+  if [[ -z "$changed" ]]; then
+    echo "rebase 后没有待推送内容，停止" >&2
+    return 1
+  fi
+  while IFS= read -r rel; do
+    case "$rel" in
+      notebooklm-resources/*.json) ;;
+      *)
+        echo "待推送内容包含非 inbox 文件（其他会话的未推提交），改用临时工作树只交付本文件：$rel" >&2
+        deliver_in_clean_worktree
+        return $?
+        ;;
+    esac
+  done <<< "$changed"
+  git -C "$ai_root" push origin main
+}
+
+push_or_rebase
 
 remote_tracked_path="$(git -C "$ai_root" ls-tree -r --name-only origin/main -- "$relative_path")"
 if [[ "$remote_tracked_path" != "$relative_path" ]]; then

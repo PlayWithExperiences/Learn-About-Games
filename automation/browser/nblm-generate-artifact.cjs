@@ -118,12 +118,22 @@ const label = LABELS[type];
   // 3) open the create dialog
   const opened = await evaluate(`(async () => {
     const t = (e) => (e && e.textContent || '').replace(/\\s+/g,' ').trim();
-    const btn = [...document.querySelectorAll('button,[role=button]')]
+    const find = () => [...document.querySelectorAll('button,[role=button]')]
       .find(b => t(b).includes(${JSON.stringify(label)}) && /create-artifact/.test((b.className||'').toString()));
+    const dialogOpen = () => [...document.querySelectorAll('[role=dialog]')]
+      .filter(d => d.getBoundingClientRect().width > 0).length > 0;
+    const btn = find();
     if (!btn) return 'no create button';
+    // Same hydration flake as the pre-claim deck probe (2026-11-28): the first click after
+    // a fresh load can open nothing. Re-click once instead of failing the whole artifact.
     btn.click();
-    await new Promise(r => setTimeout(r, 3500));
-    return 'dialog-open';
+    for (let i = 0; i < 3 && !dialogOpen(); i++) await new Promise(r => setTimeout(r, 1200));
+    if (!dialogOpen()) {
+      const again = find();
+      if (again) again.click();
+      for (let i = 0; i < 6 && !dialogOpen(); i++) await new Promise(r => setTimeout(r, 1200));
+    }
+    return dialogOpen() ? 'dialog-open' : 'dialog did not open';
   })()`);
   console.log('STEP_OPEN:', opened);
   if (!/dialog-open/.test(String(opened))) { console.error('GEN_FAIL: ' + opened); process.exit(1); }

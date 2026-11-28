@@ -36,10 +36,17 @@ wait_cdp_up() {  # $1 = seconds to wait
   return 1
 }
 
-studio_renders() {  # assert the Studio panel actually renders cards, not just that the port is open
+studio_renders() {  # assert the Studio UI is mounted on the real notebook page, not just that the port is open
+  # 2026-11-28: the freshly rotated notebook had zero cards, so the old "at least one artifact"
+  # test could never pass and every run stopped at browser_unavailable before the first claim.
+  # Readiness is the mounted panel with its create controls (plus the separate chat probe);
+  # an empty card list is expected on a new notebook, a missing panel is the real failure.
   local out
-  out=$(LAG_CDP_PORT="$CDP_PORT" node "$BROWSER_DIR/nblm-studio-list.cjs" --json 2>/dev/null) || return 1
-  printf '%s' "$out" | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if len(d.get("artifacts") or [])>0 else 1)' 2>/dev/null
+  # nblm-studio-list exits 1 when the card list is empty, so its exit code says "no cards",
+  # not "browser broken"; read the JSON and let the panel state decide instead.
+  out=$(LAG_CDP_PORT="$CDP_PORT" node "$BROWSER_DIR/nblm-studio-list.cjs" --json 2>/dev/null || true)
+  [[ -n "$out" ]] || return 1
+  printf '%s' "$out" | python3 -c 'import sys,json; d=json.load(sys.stdin); sys.exit(0 if (d.get("panel") and (d.get("createButtons") or 0)>0) or (d.get("artifacts") or []) else 1)' 2>/dev/null
 }
 
 open_browser() {
