@@ -26,6 +26,14 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1214 收集端：图文 17+3、视频 17（2026-11-30 · 决策：無涘｜记录：DSH）
+
+- claim 20/20：**ready 17，远端 blob 全部核对一致**；failed 3。视频 17 条 ready（Learn API 回读有 stream）；同一候选缺来源被重试 3 次后到循环上限，配额未阻断。
+- 失败：`5NEqqz5eq_w` 导图只有 2 级（合同要 ≥3）；`6bOfLEVy5Qo` 信息图卡片自报生成失败；`MYZ-Agw4d1A` 演示文稿 2700 秒无有效卡。
+- **开工三处环境问题**：`node_modules` 整缺（`npm ci` 装回 301 包）；驱动起到 9223 而 item runner 回落 9222 导致首条读不到面板（须 `export LAG_CDP_PORT=9223`）；AI-Life-Mentor 他人暂存改动挡住交付（快照后临时取消暂存，16:23 对方已提交，索引干净）。
+- 待本人定：3 条失败是否重试；`61YNkTv3xgM` 视频要把来源导回当前本；LAG 主分支推送仍需具体授权。
+- 详情：`ProjectInfo/sessions/2026-1130-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261130T0740-scheduled/batch-report.json`；清理回执 `retention-20261130T170453859398.json`（0 项，交付走临时工作树）。
+
 ## 0844 收集端：1 条 ready 交付，身份异常连发两次停批，prune 清理 7 项（2026-11-12 · DSH headed）
 
 - 本地 main 比 origin 多 1 个未推送提交 `4ee4d5d`（prune 工具），本轮一并推送。唯一 preflight `ready_to_claim`（2454 候选、选 10、当日 0/10、首项承接 `da2MK5qPRRg`）；远程去重 0 命中；标题碰撞前置检查 0 高风险（开跑 66 来源 + 新增来源后复算）。
