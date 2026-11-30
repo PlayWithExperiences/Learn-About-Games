@@ -15,7 +15,7 @@ metadata:
 
 ## 跨 AI 入口
 
-- 私人视频阶段开始前，读取**本轮磁盘上的** `references/pwe-learning-video.md`。先在关闭生成对话框时隔离目标来源，再打开新的视频对话框，展开其来源选择器核对唯一条目。成片后在 Studio 卡片「更多 → 查看提示和来源」再次核对实际来源，通过才登记 `await-export`。从同一卡片的「更多 → 下载」导出，调用注册器检查实际浏览器下载目录和系统「下载」目录。浏览器事件超时和某个目录为空都不足以判定没有文件。
+- 私人视频阶段开始前，读取**本轮磁盘上的** `references/pwe-learning-video.md`。先在关闭生成对话框时隔离目标来源，再打开新的视频对话框，展开其来源选择器核对唯一条目。成片后在 Studio 卡片「更多 → 查看提示和来源」再次核对实际来源，通过才登记 `await-export`。从同一卡片导出到项目的视频暂存目录。浏览器事件超时后，检查该视频的暂存目录。
 - 例行批次的远端写入限于已授权的 AI-Life-Mentor 单条交付和既有素材上传。Learn About Games 本轮报告保留在本机。公开 LAG 主分支的推送或站点部署须有本人的具体授权。
 
 - 本文件所在的 `.agents/skills/collect-resources-about-game/` 是共享真源。支持 Agent Skills 的客户端应扫描项目级 `.agents/skills/`；不自动扫描的客户端，直接读取本文件。
@@ -170,5 +170,13 @@ python3 "$PROJECT_ROOT/scripts/notebooklm_producer.py" retry \
 ## 可选私人学习视频（2026-11-10 無涘要求）
 
 無涘明确要求 Learn 优先复用 NotebookLM 的视频转化，把已有材料做成可刷的学习内容；这是私人学习媒体补充，不是公开发布任务。既有例行收集任务完成基本批次后，读取 AI-Life-Mentor `learning/plan.json` 的 `media_policy.video.enabled`：开启时加载 [私人视频交付](references/pwe-learning-video.md)，由 Learner 在已有服务内逐条补充，以 NotebookLM 当前账号的实际用量／配额提示为准。2026-11-25 無涘 决定：视频阶段与图文条数一致，每天最多 20 条（Ultra 后一条视频约占 2% 额度）；仍保持串行、零自动重做，遇真实配额阻断立即停止并记录。批量链见 `automation/run-learning-video-batch.mjs`。只有检查/预检、修管线、只收集原文等明确窄请求不触发视频阶段；策略缺失/关闭也不触发。
+
+### 每日视频暂存
+
+每日任务用 `node automation/run-learning-video-batch.mjs --max 20` 执行视频批次。每条视频下载到 `~/.local/state/learn-about-games/notebooklm-daily/video-downloads/<id>/`。配置了 `LAG_NOTEBOOKLM_STATE_DIR` 时，用该目录下的 `video-downloads/<id>/`。
+
+补导出前，先把隔离浏览器的下载路径设到同一暂存目录。点击 Studio 卡片的「更多 → 下载」。事件超时后在该目录核对文件。确认只有一份与成片对应的 MP4 后，用注册器的 `complete --file` 传入实际路径。
+
+归档记录为 `ready` 且两份视频的 SHA-256 一致后，脚本会删除暂存副本。登记失败时保留源文件，在报告里记录文件路径。重试成功后，运行 `node automation/run-learning-video-batch.mjs --max 0` 可立即清理副本。下次批量开始时也会核对。若仍有 20 个视频暂存目录，暂停新增视频，并在报告中列出这些目录。
 
 视频生成、私有文件注册和失败记录独立于原四项资产的v2合同；不重领已有资源、不重写其ready/consumed状态、不上传公开图床、不分享Notebook、不另建排程。不把媒介生成等同本人理解或接受；视频内容保留来源和AI身份。既有07:40任务直接读取本技能，因此无需启用已暂停的Codex任务或旧launchd任务。

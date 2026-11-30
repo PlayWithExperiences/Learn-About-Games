@@ -12,17 +12,20 @@
 // Contract kept: serial (concurrency 1), zero automatic retries, stop on a real quota block,
 // never regenerate an existing or failed video, never upload the result publicly.
 import { execFileSync } from 'node:child_process'
-import { readdirSync, statSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { lstatSync, mkdirSync, readFileSync, readdirSync, rmdirSync, unlinkSync } from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 const PORT = process.env.LAG_CDP_PORT || '9223'
 const HARNESS = process.env.LAG_PWE_HARNESS || '/Users/haodong/Documents/GitHub/PWE-Harness'
 const MENTOR = process.env.LAG_MENTOR_ROOT || '/Users/haodong/Documents/GitHub/AI-Life-Mentor'
-const DOWNLOADS = path.join(homedir(), 'Downloads')
+const STATE_DIR = process.env.LAG_NOTEBOOKLM_STATE_DIR || path.join(homedir(), '.local/state/learn-about-games/notebooklm-daily')
+const VIDEO_DOWNLOADS = path.resolve(STATE_DIR, 'video-downloads')
+const MAX_PENDING_DOWNLOADS = 20
 const LEARN_API = process.env.LAG_LEARN_API || 'http://127.0.0.1:8791/api/learn'
 
 const args = process.argv.slice(2)
@@ -50,6 +53,7 @@ function ringVideo(args) {
 }
 
 let ws
+let downloadBehaviorSet = false
 async function connect() {
   const res = await fetch(`http://127.0.0.1:${PORT}/json/list`)
   const targets = await res.json()
@@ -62,9 +66,6 @@ async function connect() {
     setTimeout(() => reject(new Error('ws timeout')), 15000)
   })
   await evaluate(`(() => true)()`, { awaitPromise: false, timeout: 15000 })
-  // Playwright keeps downloads outside ~/Downloads unless the browser is told otherwise; without
-  // this the file lands where the driver cannot see it and the export looks like a failure.
-  await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: DOWNLOADS, eventsEnabled: true })
 }
 
 let seq = 0
@@ -247,18 +248,57 @@ async function triggerDownload(cardTitle) {
   })()`, { timeout: 90000 })
 }
 
-function newestMp4(since, titleFragment) {
-  let best = null
-  for (const name of readdirSync(DOWNLOADS)) {
-    if (!name.endsWith('.mp4')) continue
-    // Chrome first writes "Unconfirmed <n>.crdownload" and only names the file when it finishes,
-    // so match on recency first and fall back to the title fragment.
-    if (titleFragment && !name.includes(titleFragment) && statSync(path.join(DOWNLOADS, name)).mtimeMs < since) continue
-    const full = path.join(DOWNLOADS, name)
-    const st = statSync(full)
-    if (st.mtimeMs >= since && (!best || st.mtimeMs > best.mtimeMs)) best = { file: full, mtimeMs: st.mtimeMs, bytes: st.size }
+function stagedVideoIds() {
+  return readdirSync(VIDEO_DOWNLOADS, { withFileTypes: true })
+    .filter(entry => entry.isDirectory() && /^[A-Za-z0-9_-]{1,80}$/.test(entry.name))
+    .map(entry => entry.name)
+}
+
+function stagedMp4s(directory) {
+  return readdirSync(directory, { withFileTypes: true })
+    .filter(entry => entry.isFile() && /\.mp4$/i.test(entry.name))
+    .map(entry => path.join(directory, entry.name))
+}
+
+function removeEmptyDirectory(directory) {
+  try {
+    rmdirSync(directory)
+  } catch (error) {
+    if (!['ENOENT', 'ENOTEMPTY'].includes(error.code)) log('staging-cleanup-error', { directory, error: error.message })
   }
-  return best
+}
+
+function matchesArchiveRecord(file, record) {
+  const info = lstatSync(file, { throwIfNoEntry: false })
+  return info?.isFile() && info.size === record.bytes &&
+    createHash('sha256').update(readFileSync(file)).digest('hex') === record.sha256
+}
+
+// Also recover files left after an interrupted batch or a successful manual registration.
+function removeArchivedDownloads(archiveRoot, id) {
+  const directory = path.join(VIDEO_DOWNLOADS, id)
+  try {
+    const files = stagedMp4s(directory)
+    if (!files.length) return
+    const record = JSON.parse(readFileSync(path.join(archiveRoot, `${id}.json`), 'utf8'))
+    const name = `${id}.mp4`
+    if (record.status !== 'ready' || record.id !== id || record.file !== name) return
+    if (!matchesArchiveRecord(path.join(archiveRoot, name), record)) {
+      log('staging-archive-mismatch', { id, directory })
+      return
+    }
+    for (const file of files) {
+      if (matchesArchiveRecord(file, record)) {
+        unlinkSync(file)
+        log('staged-download-removed', { id, file })
+      } else {
+        log('staged-download-retained', { id, file, reason: 'archive_hash_mismatch' })
+      }
+    }
+    removeEmptyDirectory(directory)
+  } catch (error) {
+    if (error.code !== 'ENOENT') log('staging-cleanup-error', { id, directory, error: error.message })
+  }
 }
 
 async function learnStatus(id) {
@@ -272,7 +312,55 @@ async function learnStatus(id) {
   }
 }
 
-async function one() {
+async function registerExport(cand, card, archiveRoot) {
+  const directory = path.join(VIDEO_DOWNLOADS, cand.id)
+  mkdirSync(directory, { mode: 0o700 })
+  try {
+    // Give each export an empty directory so earlier failures and late downloads stay isolated.
+    await cdp('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: directory, eventsEnabled: true })
+    downloadBehaviorSet = true
+    const dl = await triggerDownload(card.title)
+    if (!dl?.ok) {
+      ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `download trigger failed: ${dl?.reason}`])
+      return { failed: cand.id, reason: 'download_trigger' }
+    }
+    let files = []
+    for (let i = 0; i < 60; i += 1) {
+      files = stagedMp4s(directory).filter(file => lstatSync(file, { throwIfNoEntry: false })?.size > 0)
+      if (files.length) break
+      await sleep(5000)
+    }
+    if (files.length !== 1) {
+      const detail = files.length ? 'multiple mp4 files appeared' : 'no mp4 appeared within 5 minutes'
+      ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `${detail} in ${directory}`])
+      return { failed: cand.id, reason: files.length ? 'download_ambiguous' : 'download_missing' }
+    }
+    const [file] = files
+    log('downloaded', { file, bytes: lstatSync(file).size })
+
+    let done
+    try {
+      done = ringVideo(['complete', '--id', cand.id, '--resource-file', cand.resource_file,
+        '--file', file, '--source-count', '1', '--source-url', cand.source_url || ''])
+      if (done?.ok !== true || done.status !== 'ready' || done.id !== cand.id) {
+        throw new Error('video registration did not confirm ready')
+      }
+    } catch (error) {
+      log('registration-failed', { id: cand.id, file, error: error.message })
+      throw error
+    }
+
+    removeArchivedDownloads(archiveRoot, cand.id)
+    const readback = await learnStatus(cand.id)
+    log('ready', { id: cand.id, bytes: done.bytes, duration_seconds: done.duration_seconds, learn: readback?.status || 'unknown' })
+    if (!readback || readback.status !== 'ready') return { failed: cand.id, reason: 'learn_readback_not_ready' }
+    return { ready: cand.id }
+  } finally {
+    removeEmptyDirectory(directory)
+  }
+}
+
+async function one(archiveRoot) {
   const pick = ringVideo(['next', '--plan-file', PLAN, '--inbox', INBOX])
   if (pick.status !== 'ready_to_generate') {
     log('no-candidate', { status: pick.status })
@@ -333,39 +421,25 @@ async function one() {
     '--title', card.title, '--duration-label', card.duration || '0:59', '--source-count', '1',
     '--source-url', cand.source_url || ''])
 
-  const startedAt = Date.now() - 5000
-  const dl = await triggerDownload(card.title)
-  if (!dl?.ok) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `download trigger failed: ${dl?.reason}`])
-    return { failed: cand.id, reason: 'download_trigger' }
-  }
-  let file = null
-  for (let i = 0; i < 60; i += 1) {
-    file = newestMp4(startedAt, card.title)
-    if (file) break
-    await sleep(5000)
-  }
-  if (!file) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', 'no mp4 appeared in Downloads within 5 minutes'])
-    return { failed: cand.id, reason: 'download_missing' }
-  }
-  log('downloaded', { file: path.basename(file.file), bytes: file.bytes })
-
-  const done = ringVideo(['complete', '--id', cand.id, '--resource-file', cand.resource_file,
-    '--file', file.file, '--source-count', '1', '--source-url', cand.source_url || ''])
-  const readback = await learnStatus(cand.id)
-  log('ready', { id: cand.id, bytes: done.bytes, duration_seconds: done.duration_seconds, learn: readback?.status || 'unknown' })
-  if (!readback || readback.status !== 'ready') return { failed: cand.id, reason: 'learn_readback_not_ready' }
-  return { ready: cand.id }
+  return registerExport(cand, card, archiveRoot)
 }
 
 async function main() {
-  await connect()
+  mkdirSync(VIDEO_DOWNLOADS, { recursive: true, mode: 0o700 })
+  const { LEARNING_VIDEO_ROOT: archiveRoot } = await import(pathToFileURL(path.join(HARNESS, 'lib', 'learning-media.js')))
+  for (const id of stagedVideoIds()) removeArchivedDownloads(archiveRoot, id)
   const ready = []
   const failed = []
   let stopReason = null
   for (let i = 0; i < MAX; i += 1) {
-    const outcome = await one()
+    const pending = stagedVideoIds()
+    if (pending.length >= MAX_PENDING_DOWNLOADS) {
+      stopReason = 'staged_download_limit'
+      log('staged-download-limit', { directory: VIDEO_DOWNLOADS, pending, limit: MAX_PENDING_DOWNLOADS })
+      break
+    }
+    if (!ws) await connect()
+    const outcome = await one(archiveRoot)
     if (outcome.ready) ready.push(outcome.ready)
     if (outcome.failed) failed.push({ id: outcome.failed, reason: outcome.reason })
     if (outcome.stop) {
@@ -374,13 +448,20 @@ async function main() {
     }
     await sleep(5000)
   }
-  ws?.close()
   log('done', { ready: ready.length, failed: failed.length, stop_reason: stopReason, ready_ids: ready, failures: failed })
-  process.exit(stopReason || failed.length ? 0 : 0)
 }
 
-main().catch(async (err) => {
-  try { ws?.close() } catch {}
+main().catch((err) => {
   console.error('VIDEO_BATCH_FAIL:', err.message)
-  process.exit(1)
+  process.exitCode = 1
+}).finally(async () => {
+  if (downloadBehaviorSet && ws?.readyState === WebSocket.OPEN) {
+    try {
+      await cdp('Browser.setDownloadBehavior', { behavior: 'default', eventsEnabled: false }, 5000)
+    } catch (error) {
+      log('download-behavior-reset-error', { error: error.message })
+    }
+  }
+  ws?.close()
+  process.exit(process.exitCode || 0)
 })
