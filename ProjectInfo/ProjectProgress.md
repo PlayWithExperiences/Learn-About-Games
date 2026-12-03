@@ -30,6 +30,14 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1600 收集端：图文 19+1、视频 19（2026-12-03 · 决策：無涘｜记录：DSH）
+
+- claim 20/20：**ready 19，远端 blob 全部核对一致**；failed 1（`LqC0TfPmgbA` 上传后回读 SSL EOF，四项资产已生成）。
+- 视频 19 条 ready（Learn API 回读有 stream）；20 次循环里另 1 次是历史候选 `61YNkTv3xgM` 重试（工作本缺其来源），候选耗尽后结束，配额未阻断。
+- 按调度要求 headed 启动，`LAG_CDP_PORT=9223` 与 `LAG_CHROME_ARGS="--disable-features=LocalNetworkAccessChecks"` 已显式带上；每 6 条重开浏览器，08:50、10:06、11:22 三次均在 7 秒内恢复。
+- 待本人定：`LqC0TfPmgbA` 是否用 `finish-notebooklm-item.py` 只补上传（不重新生成）；`61YNkTv3xgM` 来源如何处理；LAG 主分支推送仍需具体授权。
+- 详情：`ProjectInfo/sessions/2026-1203-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261203T074014-scheduled/batch-report.json`。
+
 ## 1505 收集端：图文 17+3、视频 17（2026-12-02 · 决策：無涘｜记录：DSH）
 
 - claim 20/20：**ready 17，远端 blob 全部核对一致**；failed 3（上传回读 1、来源隔离 1、摘要问答数 1）。
