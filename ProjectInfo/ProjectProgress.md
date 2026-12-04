@@ -30,6 +30,14 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1135 收集端：图文 5+15、视频 3（2026-12-04 · 决策：無涘｜记录：DSH）
+
+- claim 20/20：**ready 5，五条都推到 AI-Life-Mentor `origin/main` 并回读 blob**；failed 15。
+- 主因：工作本出现同一标题的两张来源卡，`nblm-isolate-source.cjs` 按 `aria-label` 定位，反复切换同一张，隔离卡死并累积选中（最多 11 条）→ 09:29 起连续 12 条失败；另 1 条导图导出超时、1 条执行者主动停批次。已按索引清空 11 条选中，未删重复来源、未改脚本。
+- 视频 3 条 ready（59.5–70.0 s，全部回读 `status=ready`）；`UGFDxbO16is` 成片卡 25 分钟未出现、`AdCgi9E90jw` 隔离失败。`61YNkTv3xgM` 空转 16 次。
+- 待本人定：15 条失败是否重试；重复来源是否删一份；是否修隔离脚本；2 条视频是否重做；LAG 主分支推送仍需具体授权。
+- 详情：`ProjectInfo/sessions/2026-1204-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261204T074039-scheduled/batch-report.json`。
+
 ## 1600 收集端：图文 19+1、视频 19（2026-12-03 · 决策：無涘｜记录：DSH）
 
 - claim 20/20：**ready 19，远端 blob 全部核对一致**；failed 1（`LqC0TfPmgbA` 上传后回读 SSL EOF，四项资产已生成）。
