@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../../automation/browser/nblm-isolate-sourc
 const start = source.indexOf('  let before = await state();');
 const end = source.indexOf("  console.log('BEFORE:'", start);
 const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
-const waitForSource = new AsyncFunction('state', 'matchesKeep', 'setTimeout', 'Date',
+const waitForSource = new AsyncFunction('state', 'matchesKeep', 'setTimeout', 'Date', 'dryRun = false',
   source.slice(start, end) + '\nreturn before;');
 const immediate = (fn: () => void) => fn();
 const matches = (s: { label: string }) => s.label === 'target';

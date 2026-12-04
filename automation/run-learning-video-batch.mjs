@@ -149,8 +149,8 @@ function listSourceTitles() {
       env: CHILD_ENV,
     })
     const payload = JSON.parse(out.trim().split('\n').filter(Boolean).pop())
-    const titles = payload.titles || payload.sources || []
-    return Array.isArray(titles) ? titles : null
+    const titles = payload?.titles ?? payload?.sources
+    return Array.isArray(titles) && titles.every(title => typeof title === 'string') ? titles : null
   } catch {
     return null // unknown: let isolate decide rather than skipping the candidate
   }
@@ -384,22 +384,33 @@ async function one(archiveRoot) {
   const cand = pick.candidate
   log('candidate', { id: cand.id, title: cand.title.slice(0, 70), resource_file: path.basename(cand.resource_file || '') })
 
+  // Register the attempt before checking sources: fail cannot create an unknown record,
+  // and next would otherwise select the same missing-source candidate on every loop.
+  const begun = ringVideo(['begin', '--id', cand.id, '--resource-file', cand.resource_file])
+  if (begun?.ok !== true || begun.status !== 'generating' || begun.already_exists !== false) {
+    log('begin-not-claimed', { id: cand.id, status: begun?.status, already_exists: begun?.already_exists })
+    return { stop: true, reason: 'video_begin_not_claimed' }
+  }
+  log('begin', { id: cand.id, status: 'generating' })
+
   const titles = listSourceTitles()
   if (titles && !titles.includes(cand.title)) {
     // The rotated notebook only holds sources imported since 2026-11-27, so backlog materials
-    // usually have none. Record it and move on; a refused `fail` (unknown or already-ready id)
-    // must not kill the whole batch (2026-11-28).
-    recordFailure(cand.id, 'generation',
-      'the notebook holds no source with this exact title; the video needs the source imported again')
+    // usually have none. Record it and move on. If bookkeeping is refused, stop safely:
+    // the outstanding attempt must be reconciled before another generation is allowed.
+    try {
+      ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason',
+        'the notebook holds no source with this exact title; the video needs the source imported again'])
+    } catch (err) {
+      log('source-missing-fail-refused', { id: cand.id, error: String(err.message).slice(0, 120) })
+      return { failed: cand.id, stop: true, reason: 'source_missing_failure_not_recorded' }
+    }
     log('source-missing', { id: cand.id, notebook_sources: titles.length })
-    return { candidateId: cand.id, failed: cand.id, reason: 'source_not_in_notebook' }
+    return { failed: cand.id, reason: 'source_not_in_notebook' }
   }
 
-  ringVideo(['begin', '--id', cand.id, '--resource-file', cand.resource_file])
-  log('begin', { id: cand.id, status: 'generating' })
-
   try {
-    isolate(cand.title)
+    await isolate(cand.title)
     log('isolate', { ok: true })
   } catch (err) {
     recordFailure(cand.id, 'generation', `isolate failed: ${String(err.message).slice(0, 400)}`)

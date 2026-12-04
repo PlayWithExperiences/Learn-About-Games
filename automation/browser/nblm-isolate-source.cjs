@@ -5,16 +5,16 @@
 // mid-run): re-queries the DOM after every toggle instead of trusting a cached list,
 // and verifies the final state by re-reading rather than assuming the clicks worked.
 //
-// Checkboxes are addressed by POSITION, not by name (2026-12-04). Two imported copies
+// Same-title cards are selected by their current checked state and exact label (2026-12-04). Two imported copies
 // of the same lecture carry the same aria-label "选择“<title>”", so a name-addressed
 // lookup returned the same DOM node on every pass: the loop unchecked that copy, the
 // next read still showed the other copy checked under the same name, and the toggle
 // flipped straight back. Eleven sources stayed selected, thirteen items failed with a
-// claim spent, and every later item inherited the leftover selection. Position plus a
-// label check at click time keeps duplicate cards independent.
+// claim spent, and every later item inherited the leftover selection. Each click now
+// rechecks the unique target and picks only a still-checked non-target instance.
 //
-// A failed isolation is also cleaned up before exit (best effort): the old behaviour
-// left the leftovers selected and poisoned the next item.
+// Known-target failures also clean up before exit (best effort). Missing/ambiguous
+// targets refuse further changes so cleanup cannot guess a source identity.
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-isolate-source.cjs "<exact source name to KEEP>" [--keep-alias="<exact alternate name>"] [--settle-ms=3000] [--dry-run]
 //
@@ -111,14 +111,48 @@ if (!keep) {
     return looksLikeVideoId && videoIdOf(name) === keep;
   };
 
-  // Clicks one specific checkbox. Returns 'clicked' | 'gone' | 'label-mismatch'; the label
-  // check refuses to click a box that moved between the read and the click.
-  const toggle = (index, label) => evaluate(`(() => {
+  const requireTarget = (sources) => {
+    const targets = sources.filter(matchesKeep);
+    if (targets.length !== 1) {
+      throw new Error('keep target matched ' + targets.length + ' sources, expected exactly 1');
+    }
+    return targets[0];
+  };
+  const toggle = async (label, expectedChecked) => {
+    const result = await evaluate(`(() => {
+    const keep = ${JSON.stringify(keep)};
+    const alias = ${JSON.stringify(alias)};
+    const looksLikeVideoId = ${looksLikeVideoId};
+    const nameOf = ${nameOf.toString()};
+    const videoIdOf = ${videoIdOf.toString()};
+    const matchesKeep = ${matchesKeep.toString()};
+    const boxes = [...document.querySelectorAll('input[type=checkbox]')]
+      .filter(c => /^选择“/.test(c.getAttribute('aria-label') || ''));
+    const sources = boxes.map(box => ({ box, label: box.getAttribute('aria-label'), checked: box.checked }));
+    const targets = sources.filter(matchesKeep);
+    if (targets.length !== 1) return 'target-count:' + targets.length;
+    // Same-title non-targets all need to be OFF. Pick a still-checked one in this
+    // atomic read, so a deselected sibling can never be switched back ON. Target
+    // ambiguity is rejected above; title order never chooses between target cards.
+    const source = sources.find(s => s.label === ${JSON.stringify(label)}
+      && s.checked === ${expectedChecked} && matchesKeep(s) === ${!expectedChecked});
+    if (!source) return 'changed';
+    const clickable = source.box.closest('label') || source.box;
+    clickable.click();
+    return 'clicked';
+  })()`);
+    if (result.startsWith('target-count:')) {
+      throw new Error('keep target matched ' + result.slice('target-count:'.length) + ' sources before toggle, expected exactly 1');
+    }
+    return result;
+  };
+
+  // Cleanup only deselects a currently checked instance; it never re-arms a sibling.
+  const clearToggle = (index, label) => evaluate(`(() => {
     const boxes = [...document.querySelectorAll('input[type=checkbox]')]
       .filter(c => /^选择“/.test(c.getAttribute('aria-label') || ''));
     const box = boxes[${index}];
-    if (!box) return 'gone';
-    if ((box.getAttribute('aria-label') || '') !== ${JSON.stringify(label)}) return 'label-mismatch';
+    if (!box || box.getAttribute('aria-label') !== ${JSON.stringify(label)} || !box.checked) return 'changed';
     const clickable = box.closest('label') || box;
     clickable.click();
     return 'clicked';
@@ -151,7 +185,7 @@ if (!keep) {
     }).map((s) => nameOf(s.label));
     console.error(`ISOLATE_FAIL: keep target matched ${keepMatches.length} sources, expected exactly 1; `
       + `total ${before.length}; near matches: ${JSON.stringify(near.slice(0, 5))}`);
-    if (!dryRun) await clearAll(before.length);
+    // An ambiguous or missing target must not cause any source changes.
     ws.close();
     process.exit(1);
   }
@@ -180,12 +214,11 @@ if (!keep) {
   let lastRemaining = victimCount;
   for (; passes < budget; passes++) {
     const current = await state();
+    requireTarget(current);
     const victims = current.filter((s) => s.checked && !matchesKeep(s));
     if (!victims.length) break;
-    // last first: a duplicated label usually sits contiguously, and clicking the later
-    // copy cannot re-arm the earlier one
-    const victim = victims[victims.length - 1];
-    const res = await toggle(victim.i, victim.label);
+    const victim = victims[0];
+    const res = await toggle(victim.label, true);
     if (res !== 'clicked') {
       console.log('  skip', nameOf(victim.label).slice(0, 40), '->', res);
       await new Promise((r) => setTimeout(r, settleMs));
@@ -193,6 +226,7 @@ if (!keep) {
     }
     await new Promise((r) => setTimeout(r, settleMs));
     const next = await state();
+    requireTarget(next);
     const remaining = next.filter((s) => s.checked && !matchesKeep(s)).length;
     console.log('  toggle off', nameOf(victim.label).slice(0, 40), '-> clicked', '| victims left', remaining);
     // Three clicks that do not reduce the selection mean the panel is ignoring us, not
@@ -215,16 +249,16 @@ if (!keep) {
   // ensure the target is ON (re-query, do not assume)
   for (let attempt = 0; attempt < 3; attempt++) {
     const current = await state();
-    const target = current.find(matchesKeep);
-    if (!target) { console.error('ISOLATE_FAIL: target vanished: "' + keep + '"'); await clearAll(current.length); ws.close(); process.exit(1); }
+    const target = requireTarget(current);
     if (target.checked) break;
-    const res = await toggle(target.i, target.label);
+    const res = await toggle(target.label, false);
     if (res !== 'clicked') console.log('  keep toggle', res);
     await new Promise((r) => setTimeout(r, settleMs));
   }
 
   await new Promise((r) => setTimeout(r, settleMs));
   const after = await state();
+  requireTarget(after);
   const checked = after.filter((s) => s.checked);
   console.log('AFTER:', describe(after));
   console.log('PASSES_USED:', passes);
@@ -248,7 +282,7 @@ if (!keep) {
         const victims = rows.filter((s) => s.checked);
         if (!victims.length) break;
         const victim = victims[victims.length - 1];
-        const res = await toggle(victim.i, victim.label);
+        const res = await clearToggle(victim.i, victim.label);
         await new Promise((r) => setTimeout(r, settleMs));
         if (res === 'clicked') cleared += 1;
         else if (res === 'gone') continue;
