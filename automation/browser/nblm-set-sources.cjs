@@ -50,16 +50,45 @@ if (!keep) {
     return r.result.value;
   };
 
+  // The video dialog has its own selector. A generic checkbox scan can see the
+  // notebook's left panel and report a source the video dialog has not selected.
+  const videoDialogOpen = await evaluate(`[...document.querySelectorAll('mat-dialog-container, [role="dialog"], .mat-mdc-dialog-container')]
+    .some(dialog => dialog.getBoundingClientRect().width > 0 && /自定义视频概览|Customize Video Overview/i.test(dialog.textContent || ''))`);
+  if (videoDialogOpen) {
+    console.error('SET_SOURCES_FAIL: 先关闭视频概览对话框，再在来源面板隔离目标。重新打开后展开该对话框自己的来源选择器核对。');
+    ws.close();
+    process.exit(1);
+  }
+
+  // Position-addressed like the sibling isolate script: two imported copies of one lecture
+  // share an aria-label, and a name-addressed `find` then toggles the same copy forever
+  // (2026-12-04). The dialog selector must stay trustworthy because it decides grounding.
   const state = () => evaluate(`(() => {
     const boxes = [...document.querySelectorAll('input[type=checkbox]')]
       .filter(c => /^选择/.test(c.getAttribute('aria-label') || ''));
-    return boxes.map(c => ({ label: c.getAttribute('aria-label'), checked: c.checked }));
+    return boxes.map((c, i) => ({ i, label: c.getAttribute('aria-label'), checked: c.checked }));
+  })()`);
+
+  // Clicks one specific checkbox; refuses when the box at that position changed identity.
+  const clickBox = (index, label) => evaluate(`(() => {
+    const boxes = [...document.querySelectorAll('input[type=checkbox]')]
+      .filter(c => /^选择/.test(c.getAttribute('aria-label') || ''));
+    const box = boxes[${index}];
+    if (!box) return 'gone';
+    if ((box.getAttribute('aria-label') || '') !== ${JSON.stringify(label)}) return 'label-mismatch';
+    (box.closest('label') || box).click();
+    return 'clicked';
   })()`);
 
   // aria-label form is 选择“<name>”, so strip the wrapper before comparing
   const nameOf = (label) => (label || '').replace(/^选择“/, '').replace(/”$/, '').trim();
 
   console.log('BEFORE:', JSON.stringify((await state()).map(s => (s.checked ? '+' : '-') + s.label.slice(0, 30))));
+  if (process.argv.includes('--dry-run')) {
+    console.log('TOTAL:', (await state()).length, '| DRY_RUN_ONLY');
+    ws.close();
+    return;
+  }
 
   // The generation dialog has its own source selector and defaults to everything
   // selected, so this loop is what keeps an artifact grounded in one lecture.
@@ -67,38 +96,46 @@ if (!keep) {
   // runs out as the notebook grows (the sibling script's constant 6 failed on
   // 2026-09-14 with eight sources, after deselecting six of seven).
   const initialState = await state();
-  const budget = initialState.filter((s) => s.checked).length + 2;
+  const budget = initialState.filter((s) => s.checked).length + 4;
   console.log('PLAN: deselect up to', budget, 'of', initialState.length, 'boxes');
 
+  let stuck = 0;
+  let lastVictims = initialState.filter((s) => s.checked).length;
   for (let pass = 0; pass < budget; pass++) {
     const cur = await state();
     const victims = cur.filter((s) => s.checked && /^选择“/.test(s.label) && !nameOf(s.label).includes(keep));
     const allBox = cur.find((s) => /选择所有来源/.test(s.label));
     if (!victims.length && (!allBox || !allBox.checked)) break;
-    const target = victims.length ? victims[0].label : allBox.label;
-    await evaluate(`(() => {
-      const boxes = [...document.querySelectorAll('input[type=checkbox]')]
-        .filter(c => /^选择/.test(c.getAttribute('aria-label') || ''));
-      const box = boxes.find(c => c.getAttribute('aria-label') === ${JSON.stringify(target)});
-      if (!box) return 'gone';
-      (box.closest('label') || box).click();
-      return 'clicked';
-    })()`);
+    const target = victims.length ? victims[victims.length - 1] : allBox;
+    const res = await clickBox(target.i, target.label);
     await new Promise((r) => setTimeout(r, 1200));
+    if (res !== 'clicked') continue;
+    const left = (await state()).filter((s) => s.checked && /^选择“/.test(s.label)).length;
+    if (left >= lastVictims) {
+      stuck += 1;
+      if (stuck >= 3) {
+        console.error('SET_SOURCES_FAIL: dialog ignored ' + stuck + ' consecutive deselect clicks');
+        await clearSelection();
+        ws.close();
+        process.exit(1);
+      }
+    } else {
+      stuck = 0;
+    }
+    lastVictims = left;
   }
 
   // make sure the keeper is ON
   const cur = await state();
   const mine = cur.find((s) => nameOf(s.label).includes(keep));
-  if (!mine) { console.error('SET_SOURCES_FAIL: no source matches "' + keep + '"'); process.exit(1); }
+  if (!mine) {
+    console.error('SET_SOURCES_FAIL: no source matches "' + keep + '"');
+    await clearSelection();
+    ws.close();
+    process.exit(1);
+  }
   if (!mine.checked) {
-    await evaluate(`(() => {
-      const boxes = [...document.querySelectorAll('input[type=checkbox]')]
-        .filter(c => /^选择/.test(c.getAttribute('aria-label') || ''));
-      const box = boxes.find(c => c.getAttribute('aria-label') === ${JSON.stringify(mine.label)});
-      (box.closest('label') || box).click();
-      return 'clicked';
-    })()`);
+    await clickBox(mine.i, mine.label);
     await new Promise((r) => setTimeout(r, 1200));
   }
 
@@ -123,6 +160,25 @@ if (!keep) {
     process.exit(0);
   }
   console.error('SET_SOURCES_FAIL: ' + checked.length + ' source(s) still selected');
+  await clearSelection();
   ws.close();
   process.exit(1);
+
+  // Best effort: uncheck everything so a half-applied selection never becomes the dialog's
+  // default for the next artifact.
+  async function clearSelection() {
+    try {
+      for (let pass = 0; pass < 60; pass++) {
+        const rows = await state();
+        const victim = rows.filter((s) => s.checked && /^选择“/.test(s.label)).pop();
+        if (!victim) break;
+        const res = await clickBox(victim.i, victim.label);
+        await new Promise((r) => setTimeout(r, 1200));
+        if (res === 'gone') continue;
+      }
+      console.log('CLEANUP: checked now', (await state()).filter((s) => s.checked && /^选择“/.test(s.label)).length);
+    } catch (error) {
+      console.error('CLEANUP_FAIL:', error.message);
+    }
+  }
 })().catch((e) => { console.error('SET_SOURCES_FAIL:', e.message); process.exit(1); });
