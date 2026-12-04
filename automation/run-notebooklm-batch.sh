@@ -85,7 +85,13 @@ print(mod.NOTEBOOK_URL)
 PYNOTE
 )}"
 
-echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY"
+# A stuck stage (2026-12-04: isolate-source failed 13 times in a row) must stop the batch
+# instead of spending the remaining daily claims on the same broken step.
+STOP_AFTER_REPEATED_FAILS="${LAG_STOP_AFTER_REPEATED_FAILS:-3}"
+fail_stage=""
+fail_streak=0
+
+echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY stop_after_repeated_fails=$STOP_AFTER_REPEATED_FAILS"
 
 # Reuse only a browser that really shows the notebook and renders the panel. A leftover Chrome
 # from an earlier run answers on the CDP port with no notebook page, which used to make the
@@ -124,6 +130,24 @@ while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
   fi
 
   processed=$((processed + 1))
+
+  item_stage=$(grep -o 'ITEM_FAIL stage=[a-z-]*' "$log" 2>/dev/null | tail -1 | cut -d= -f2)
+  if [[ -n "$item_stage" ]]; then
+    if [[ "$item_stage" == "$fail_stage" ]]; then
+      fail_streak=$(( fail_streak + 1 ))
+    else
+      fail_stage="$item_stage"
+      fail_streak=1
+    fi
+    echo "FAIL_STREAK stage=$item_stage count=$fail_streak"
+    if [[ "$fail_streak" -ge "$STOP_AFTER_REPEATED_FAILS" ]]; then
+      echo "BATCH_STOP repeated_stage_failure stage=$item_stage count=$fail_streak"
+      break
+    fi
+  else
+    fail_stage=""
+    fail_streak=0
+  fi
 
   if [[ "$processed" -lt "$MAX_ITEMS" && $(( processed % RESTART_EVERY )) -eq 0 ]]; then
     if ! restart_browser; then

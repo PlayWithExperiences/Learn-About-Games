@@ -52,6 +52,21 @@ function ringVideo(args) {
   return JSON.parse(line)
 }
 
+// learning-video.mjs exits 1 whenever it refuses or reports a failure, so execFileSync throws.
+// On 2026-12-04 that throw came from inside this driver's own catch block, killed the process
+// before anything was written, and left the record in flight as `generating`. Recording a
+// failure must never be the reason a batch dies.
+function recordFailure(id, stage, reason) {
+  try {
+    const result = ringVideo(['fail', '--id', id, '--stage', stage, '--reason', reason])
+    log('fail-recorded', { id, stage })
+    return result
+  } catch (error) {
+    log('fail-record-refused', { id, stage, error: String(error.message).split('\n')[0].slice(0, 200) })
+    return null
+  }
+}
+
 let ws
 let downloadBehaviorSet = false
 async function connect() {
@@ -321,7 +336,7 @@ async function registerExport(cand, card, archiveRoot) {
     downloadBehaviorSet = true
     const dl = await triggerDownload(card.title)
     if (!dl?.ok) {
-      ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `download trigger failed: ${dl?.reason}`])
+      recordFailure(cand.id, 'export', `download trigger failed: ${dl?.reason}`)
       return { failed: cand.id, reason: 'download_trigger' }
     }
     let files = []
@@ -332,7 +347,7 @@ async function registerExport(cand, card, archiveRoot) {
     }
     if (files.length !== 1) {
       const detail = files.length ? 'multiple mp4 files appeared' : 'no mp4 appeared within 5 minutes'
-      ringVideo(['fail', '--id', cand.id, '--stage', 'export', '--reason', `${detail} in ${directory}`])
+      recordFailure(cand.id, 'export', `${detail} in ${directory}`)
       return { failed: cand.id, reason: files.length ? 'download_ambiguous' : 'download_missing' }
     }
     const [file] = files
@@ -374,14 +389,10 @@ async function one(archiveRoot) {
     // The rotated notebook only holds sources imported since 2026-11-27, so backlog materials
     // usually have none. Record it and move on; a refused `fail` (unknown or already-ready id)
     // must not kill the whole batch (2026-11-28).
-    try {
-      ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason',
-        'the notebook holds no source with this exact title; the video needs the source imported again'])
-    } catch (err) {
-      log('source-missing-fail-refused', { id: cand.id, error: String(err.message).slice(0, 120) })
-    }
+    recordFailure(cand.id, 'generation',
+      'the notebook holds no source with this exact title; the video needs the source imported again')
     log('source-missing', { id: cand.id, notebook_sources: titles.length })
-    return { failed: cand.id, reason: 'source_not_in_notebook' }
+    return { candidateId: cand.id, failed: cand.id, reason: 'source_not_in_notebook' }
   }
 
   ringVideo(['begin', '--id', cand.id, '--resource-file', cand.resource_file])
@@ -391,28 +402,28 @@ async function one(archiveRoot) {
     isolate(cand.title)
     log('isolate', { ok: true })
   } catch (err) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', `isolate failed: ${String(err.message).slice(0, 160)}`])
+    recordFailure(cand.id, 'generation', `isolate failed: ${String(err.message).slice(0, 400)}`)
     log('isolate-failed', { id: cand.id })
-    return { failed: cand.id, reason: 'isolate_failed' }
+    return { candidateId: cand.id, failed: cand.id, reason: 'isolate_failed' }
   }
   const before = (await videoCards())?.videos || []
   const submitted = await submitGeneration()
   if (!submitted?.ok) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', `dialog failed: ${submitted?.reason}`])
-    return { failed: cand.id, reason: submitted?.reason }
+    recordFailure(cand.id, 'generation', `dialog failed: ${submitted?.reason}`)
+    return { candidateId: cand.id, failed: cand.id, reason: submitted?.reason }
   }
   if (!submitted.submitted) {
     const reason = submitted.quotaOnly ? 'quota_block: dialog offered only 稍后生成' : 'dialog did not offer 立即生成'
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', reason])
+    recordFailure(cand.id, 'generation', reason)
     log('quota-block', { id: cand.id, reason })
-    return { stop: true, reason: 'quota_block(video)' }
+    return { candidateId: cand.id, stop: true, reason: 'quota_block(video)' }
   }
   log('submitted', { id: cand.id, sourceLabel: submitted.sourceLabel })
 
   const card = await findMatchingCard(cand.title, before, 25 * 60 * 1000)
   if (!card) {
-    ringVideo(['fail', '--id', cand.id, '--stage', 'generation', '--reason', 'no card with this source appeared within 25 minutes'])
-    return { failed: cand.id, reason: 'card_timeout' }
+    recordFailure(cand.id, 'generation', 'no card with this source appeared within 25 minutes')
+    return { candidateId: cand.id, failed: cand.id, reason: 'card_timeout' }
   }
   log('card', { title: card.title, duration: card.duration })
   log('source-ok', { card: card.title })
@@ -431,6 +442,12 @@ async function main() {
   const ready = []
   const failed = []
   let stopReason = null
+  // youtube-61YNkTv3xgM has been handed back by `next` on every run since 2026-11-30: its
+  // source is not in the notebook and the registrar holds no record it could refuse, so
+  // `fail` leaves nothing behind and the loop re-picks the same id. On 2026-12-04 that burned
+  // 16 of 20 iterations. Stop when a candidate cannot advance instead of spinning on it.
+  let lastCandidateId = null
+  let sameCandidateRepeats = 0
   for (let i = 0; i < MAX; i += 1) {
     const pending = stagedVideoIds()
     if (pending.length >= MAX_PENDING_DOWNLOADS) {
@@ -440,6 +457,15 @@ async function main() {
     }
     if (!ws) await connect()
     const outcome = await one(archiveRoot)
+    if (outcome.candidateId) {
+      if (outcome.candidateId === lastCandidateId) sameCandidateRepeats += 1
+      else { lastCandidateId = outcome.candidateId; sameCandidateRepeats = 1 }
+      if (sameCandidateRepeats >= 3) {
+        log('candidate-not-advancing', { id: outcome.candidateId, repeats: sameCandidateRepeats })
+        stopReason = 'candidate_not_advancing'
+        break
+      }
+    }
     if (outcome.ready) ready.push(outcome.ready)
     if (outcome.failed) failed.push({ id: outcome.failed, reason: outcome.reason })
     if (outcome.stop) {

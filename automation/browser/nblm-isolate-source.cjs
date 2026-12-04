@@ -2,11 +2,21 @@
 // grounded in the current candidate only.
 //
 // Anti-drift rules baked in (learned 2026-09-10 when checkbox indices shifted
-// mid-run): addresses each checkbox by its aria-label atomically, re-queries the
-// DOM after every toggle instead of trusting a cached list, and verifies the final
-// state by re-reading rather than assuming the clicks worked.
+// mid-run): re-queries the DOM after every toggle instead of trusting a cached list,
+// and verifies the final state by re-reading rather than assuming the clicks worked.
 //
-// Usage: LAG_CDP_PORT=9222 node nblm-isolate-source.cjs "<exact source name to KEEP>" [--keep-alias="<exact alternate name>"] [--settle-ms=3000]
+// Checkboxes are addressed by POSITION, not by name (2026-12-04). Two imported copies
+// of the same lecture carry the same aria-label "选择“<title>”", so a name-addressed
+// lookup returned the same DOM node on every pass: the loop unchecked that copy, the
+// next read still showed the other copy checked under the same name, and the toggle
+// flipped straight back. Eleven sources stayed selected, thirteen items failed with a
+// claim spent, and every later item inherited the leftover selection. Position plus a
+// label check at click time keeps duplicate cards independent.
+//
+// A failed isolation is also cleaned up before exit (best effort): the old behaviour
+// left the leftovers selected and poisoned the next item.
+//
+// Usage: LAG_CDP_PORT=9222 node nblm-isolate-source.cjs "<exact source name to KEEP>" [--keep-alias="<exact alternate name>"] [--settle-ms=3000] [--dry-run]
 //
 // --keep-alias covers the metadata-flip race (2026-09-27): a freshly imported card swaps
 // its URL placeholder for the real YouTube title while the long deselect loop is still
@@ -14,7 +24,7 @@
 // is a second EXACT name — usually the catalog title — accepted on every pass alongside the
 // primary keep. Exact-only is preserved: a fragment must never keep the wrong lecture.
 //
-// The pass budget is derived from the checkbox count. It used to be the constant 6,
+// The pass budget is derived from the observed selection. It used to be the constant 6,
 // which silently ran out once the production notebook grew past seven sources
 // (2026-09-14 07:33: eight sources were selected, deselecting seven needed seven
 // passes, so the loop stopped after six and left the target plus one other source
@@ -26,9 +36,11 @@ const alias = aliasArg ? aliasArg.slice('--keep-alias='.length) : '';
 // 3s default keeps a single toggle under ~3s; several sources take proportionally longer
 // because each toggle is verified by re-reading the DOM.
 const settleMs = Number((process.argv.find((a) => a.startsWith('--settle-ms=')) || '').split('=')[1] || 3000);
+// Prints the current selection and the plan, then exits without clicking anything.
+const dryRun = process.argv.includes('--dry-run');
 
 if (!keep) {
-  console.error('usage: node nblm-isolate-source.cjs "<exact source name to keep>" [--settle-ms=3000]');
+  console.error('usage: node nblm-isolate-source.cjs "<exact source name to keep>" [--settle-ms=3000] [--dry-run]');
   process.exit(2);
 }
 
@@ -68,10 +80,12 @@ if (!keep) {
     return r.result.value;
   };
 
+  // `i` is the checkbox's position in the filtered list. It is stable enough inside one
+  // click because the click re-queries the same list and checks the label before acting.
   const state = () => evaluate(`(() => {
     const boxes = [...document.querySelectorAll('input[type=checkbox]')]
       .filter(c => /^选择“/.test(c.getAttribute('aria-label') || ''));
-    return boxes.map(c => ({ label: c.getAttribute('aria-label'), checked: c.checked }));
+    return boxes.map((c, i) => ({ i, label: c.getAttribute('aria-label'), checked: c.checked }));
   })()`);
 
   // aria-label form is 选择“<name>”, so strip the wrapper to compare against the real name
@@ -96,72 +110,153 @@ if (!keep) {
     if (alias && name === alias) return true;
     return looksLikeVideoId && videoIdOf(name) === keep;
   };
-  const toggle = (label) => evaluate(`(() => {
+
+  // Clicks one specific checkbox. Returns 'clicked' | 'gone' | 'label-mismatch'; the label
+  // check refuses to click a box that moved between the read and the click.
+  const toggle = (index, label) => evaluate(`(() => {
     const boxes = [...document.querySelectorAll('input[type=checkbox]')]
       .filter(c => /^选择“/.test(c.getAttribute('aria-label') || ''));
-    const box = boxes.find(c => c.getAttribute('aria-label') === ${JSON.stringify(label)});
+    const box = boxes[${index}];
     if (!box) return 'gone';
+    if ((box.getAttribute('aria-label') || '') !== ${JSON.stringify(label)}) return 'label-mismatch';
     const clickable = box.closest('label') || box;
     clickable.click();
     return 'clicked';
   })()`);
 
+  const checkedNames = (rows) => rows.filter((s) => s.checked).map((s) => nameOf(s.label));
+  const describe = (rows) => JSON.stringify(checkedNames(rows));
+
   // Imported titles can appear before their selectable checkbox is rendered.
   // Wait for readiness without importing again or choosing a different source.
   let before = await state();
-  const readyDeadline = Date.now() + 60000;
-  while (!before.some(matchesKeep) && Date.now() < readyDeadline) {
-    await new Promise((r) => setTimeout(r, 1500));
-    before = await state();
+  if (!dryRun) {
+    const readyDeadline = Date.now() + 60000;
+    while (!before.some(matchesKeep) && Date.now() < readyDeadline) {
+      await new Promise((r) => setTimeout(r, 1500));
+      before = await state();
+    }
   }
-  console.log('BEFORE:', JSON.stringify(before.map(s => (s.checked ? '+' : '-') + nameOf(s.label).slice(0, 32))));
+  console.log('BEFORE:', describe(before));
   if (alias) console.log('ALIAS:', JSON.stringify(alias));
+  console.log('TOTAL:', before.length, '| CHECKED:', checkedNames(before).length);
 
   const keepMatches = before.filter(matchesKeep);
   if (keepMatches.length !== 1) {
-    console.error(`ISOLATE_FAIL: keep target matched ${keepMatches.length} sources, expected exactly 1: `
-      + JSON.stringify(before.map(s => nameOf(s.label))));
+    // The whole list used to be dumped (116 names in the 2026-12 work notebook), which
+    // buried the actual reason in the truncated report. Name the near misses only.
+    const near = before.filter((s) => {
+      const name = nameOf(s.label);
+      return name.toLowerCase().includes(keep.toLowerCase().slice(0, 24));
+    }).map((s) => nameOf(s.label));
+    console.error(`ISOLATE_FAIL: keep target matched ${keepMatches.length} sources, expected exactly 1; `
+      + `total ${before.length}; near matches: ${JSON.stringify(near.slice(0, 5))}`);
+    if (!dryRun) await clearAll(before.length);
     ws.close();
     process.exit(1);
   }
 
-  // Every selected non-target source needs its own pass. Derive the budget from the
-  // observed list, then keep a couple of spare passes for DOM re-render races.
-  const budget = before.filter((s) => s.checked && !matchesKeep(s)).length + 2;
-  console.log('PLAN: deselect up to', budget, 'source(s) out of', before.length, 'total');
+  // Duplicate labels are legal now; name them so a recurring duplicate stays visible in the log.
+  const byLabel = new Map();
+  for (const row of before.filter((s) => s.checked && !matchesKeep(s))) {
+    byLabel.set(row.label, (byLabel.get(row.label) || 0) + 1);
+  }
+  const duplicated = [...byLabel].filter(([, n]) => n > 1).map(([label]) => nameOf(label));
+  if (duplicated.length) console.log('DUPLICATE_SELECTED:', JSON.stringify(duplicated));
 
+  if (dryRun) {
+    console.log('PLAN: need', before.filter((s) => s.checked && !matchesKeep(s)).length, 'deselect(s) out of', before.length, 'total');
+    console.log('DRY_RUN_ONLY');
+    ws.close();
+    process.exit(0);
+  }
+
+  // Each click removes exactly one checkbox from the selection, so the budget is the number
+  // of observed victims plus a few spare passes for DOM re-render races.
+  const victimCount = before.filter((s) => s.checked && !matchesKeep(s)).length;
+  const budget = victimCount + 4;
   let passes = 0;
+  let stuck = 0;
+  let lastRemaining = victimCount;
   for (; passes < budget; passes++) {
     const current = await state();
     const victims = current.filter((s) => s.checked && !matchesKeep(s));
     if (!victims.length) break;
-    const res = await toggle(victims[0].label);
-    console.log('  toggle off', nameOf(victims[0].label).slice(0, 40), '->', res);
+    // last first: a duplicated label usually sits contiguously, and clicking the later
+    // copy cannot re-arm the earlier one
+    const victim = victims[victims.length - 1];
+    const res = await toggle(victim.i, victim.label);
+    if (res !== 'clicked') {
+      console.log('  skip', nameOf(victim.label).slice(0, 40), '->', res);
+      await new Promise((r) => setTimeout(r, settleMs));
+      continue;
+    }
     await new Promise((r) => setTimeout(r, settleMs));
+    const next = await state();
+    const remaining = next.filter((s) => s.checked && !matchesKeep(s)).length;
+    console.log('  toggle off', nameOf(victim.label).slice(0, 40), '-> clicked', '| victims left', remaining);
+    // Three clicks that do not reduce the selection mean the panel is ignoring us, not
+    // that the budget was too small; stop instead of burning the whole allowance.
+    if (remaining >= lastRemaining) {
+      stuck += 1;
+      if (stuck >= 3) {
+        console.error('ISOLATE_FAIL: panel ignored ' + stuck + ' consecutive deselect clicks; '
+          + remaining + ' victim(s) still selected: ' + describe(next));
+        await clearAll(next.length);
+        ws.close();
+        process.exit(1);
+      }
+    } else {
+      stuck = 0;
+    }
+    lastRemaining = remaining;
   }
 
   // ensure the target is ON (re-query, do not assume)
   for (let attempt = 0; attempt < 3; attempt++) {
     const current = await state();
     const target = current.find(matchesKeep);
-    if (!target) { console.error('ISOLATE_FAIL: target vanished: "' + keep + '"'); ws.close(); process.exit(1); }
+    if (!target) { console.error('ISOLATE_FAIL: target vanished: "' + keep + '"'); await clearAll(current.length); ws.close(); process.exit(1); }
     if (target.checked) break;
-    await toggle(target.label);
+    const res = await toggle(target.i, target.label);
+    if (res !== 'clicked') console.log('  keep toggle', res);
     await new Promise((r) => setTimeout(r, settleMs));
   }
 
   await new Promise((r) => setTimeout(r, settleMs));
   const after = await state();
   const checked = after.filter((s) => s.checked);
-  console.log('AFTER:', JSON.stringify(after.map(s => (s.checked ? '+' : '-') + nameOf(s.label).slice(0, 32))));
+  console.log('AFTER:', describe(after));
   console.log('PASSES_USED:', passes);
   if (checked.length === 1 && matchesKeep(checked[0])) {
     console.log('ISOLATED:', nameOf(checked[0].label));
     ws.close();
     process.exit(0);
   }
-  console.error('ISOLATE_FAIL: ' + checked.length + ' source(s) still selected: '
-    + JSON.stringify(checked.map(s => nameOf(s.label))));
+  console.error('ISOLATE_FAIL: ' + checked.length + ' source(s) still selected: ' + describe(after));
+  // Leave the notebook clean: a dirty selection used to fail every following item too.
+  await clearAll(after.length);
   ws.close();
   process.exit(1);
-})().catch((e) => { console.error('ISOLATE_FAIL:', e.message); process.exit(1); });
+
+  // Best-effort: uncheck everything so the next item starts from a known state.
+  async function clearAll(total) {
+    try {
+      let cleared = 0;
+      for (let pass = 0; pass < Math.min(total + 4, 60); pass++) {
+        const rows = await state();
+        const victims = rows.filter((s) => s.checked);
+        if (!victims.length) break;
+        const victim = victims[victims.length - 1];
+        const res = await toggle(victim.i, victim.label);
+        await new Promise((r) => setTimeout(r, settleMs));
+        if (res === 'clicked') cleared += 1;
+        else if (res === 'gone') continue;
+      }
+      const left = (await state()).filter((s) => s.checked).length;
+      console.log('CLEANUP: cleared', cleared, '| still checked', left);
+    } catch (error) {
+      console.error('CLEANUP_FAIL:', error.message);
+    }
+  }
+})().catch((e) => { console.error('ISOLATE_ERROR:', e.message.split('\n')[0]); process.exit(1); });
