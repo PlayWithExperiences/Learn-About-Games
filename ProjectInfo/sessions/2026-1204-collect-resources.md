@@ -41,3 +41,34 @@
 
 - 下一次 07:40 批次前，先确认工作本没有遗留选中项（本轮已清空）；若再出现同名来源卡，隔离仍会卡死。
 - 浏览器启动、端口与 `LAG_CHROME_ARGS` 按 12-03 的同样参数；预检若返回 `daily_limit_reached` 或浏览器不可用，如实记录。
+
+## 系统性修复（2026-12-04 20:00 后，本人要求「系统性修复」）
+
+改了三处，对应今天暴露的四条故障链。均不改变 v2 资源合同与去重语义。
+
+1. **`automation/browser/nblm-isolate-source.cjs`（`2757ace`）**
+   - 复选框改成**按位置寻址 + 点击前核对 label**。同名两张来源卡的 `aria-label` 相同，旧的按名查找每次都命中同一张，点一下取消、再点回去。
+   - 每条失败路径退出前做一次**清理**（把仍选中的来源全部取消），避免把脏选中态留给下一条。
+   - 失败信息不再倾倒全部 116 个来源名（report.json 会被截断），改为报总数与近似命中。
+   - 新增 `--dry-run`：只打印「当前选中 + 计划取消几条」，不动界面，供下次排查用。
+   - 实测（真实工作本，不耗 claim）：故意选中 4 条（含那条重复来源的两张）→ 隔离目标 4 次点击收敛，`ISOLATED`；目标不存在时 `CLEANUP: cleared 1 | still checked 0`。
+
+2. **`automation/run-learning-video-batch.mjs`（`2757ace`）**
+   - 新增 `recordFailure()`：`learning-video.mjs fail` 被拒时子进程退出码为 1，`execFileSync` 会抛；旧代码在 catch 里再调用一次，直接把整个驱动打死，记录停在 `generating`（今天的 `AdCgi9E90jw`）。现在只记 `fail-record-refused` 并继续。
+   - 同一候选连续返回 3 次即停（`candidate_not_advancing`）。`61YNkTv3xgM` 今天空转 16 次，就是这条缺失。
+   - 冒烟：`--max 0` 正常收尾。
+
+3. **`automation/run-notebooklm-batch.sh`（`2757ace`）**
+   - 同一阶段连续失败 3 次即 `BATCH_STOP repeated_stage_failure`，不再把当天 claim 烧在同一处；阈值可用 `LAG_STOP_AFTER_REPEATED_FAILS` 覆盖。
+   - 用今天的真实 batch.log 回放：会在第 9 条（第 3 次 `isolate-source` 失败）停下，**少烧 11 个 claim**，剩下 5 条可继续。
+
+4. **`automation/browser/nblm-set-sources.cjs`（已改，**未提交**）**
+   - 同样的按名查找缺陷：生成对话框的来源选择器也用它，重复卡会让取消选中来回切换、并把「基于 N 个来源」的风险留给成片。
+   - 改成按位置 + 核对 label、末位优先、连续 3 次无进展即停并清理，另加 `--dry-run`。dry-run 实测读到 117 个复选框（116 来源 + 选择所有来源），重复标题可见。
+   - 未提交原因：该文件还压着 2026-11-28 的一处未提交守卫（视频对话框开着时拒绝执行），两处改动挨在一起，`trace-stage-own.py` 判定无法自动分开，按规矩没有整文件暂存。
+
+### 仍然保留、需要本人定
+
+- 工作本里那条重复来源卡还在（现在隔离能容忍它，不会再卡死；但它是重复内容）。
+- 15 条失败资源未重试；2 条视频未重做。
+- LAG 主分支未推送。
