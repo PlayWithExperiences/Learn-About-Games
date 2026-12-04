@@ -38,6 +38,13 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 - 待本人定：15 条失败是否重试；重复来源是否删一份；是否修隔离脚本；2 条视频是否重做；LAG 主分支推送仍需具体授权。
 - 详情：`ProjectInfo/sessions/2026-1204-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261204T074039-scheduled/batch-report.json`。
 
+## 2025 收集链系统性修复（2026-12-04 · 决策：無涘「系统性修复」｜记录：DSH）
+
+- `2757ace`：隔离适配器改按位置寻址并核对 label（同名来源卡不再来回切换）+ 失败时清理选中态 + `--dry-run`；视频驱动把 `fail` 记录改成不会抛（今天就是它在 catch 里二次抛出整死驱动）+ 同候选不推进 3 次即停；资源驱动同阶段连败 3 次即停（回放今天日志：少烧 11 个 claim）。
+- `automation/browser/nblm-set-sources.cjs` 同类修复已写入工作区但未提交：与 2026-11-28 的未提交守卫相邻，`trace-stage-own.py` 判为无法自动分开；待那条改动归属明确后一并提交。
+- 实测均未消耗 claim：真实工作本上复现「4 条选中含重复卡 → 4 次点击收敛」，失败路径 `CLEANUP: cleared 1 | still checked 0`。
+- 仍未做：重复来源卡未删；15 条失败资源未重试；2 条视频未重做；LAG 主分支未推送。
+
 ## 1600 收集端：图文 19+1、视频 19（2026-12-03 · 决策：無涘｜记录：DSH）
 
 - claim 20/20：**ready 19，远端 blob 全部核对一致**；failed 1（`LqC0TfPmgbA` 上传后回读 SSL EOF，四项资产已生成）。
