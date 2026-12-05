@@ -34,6 +34,15 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1630 收集端：图文 18+2、视频 13（2026-12-05 · 决策：無涘｜记录：DSH）
+
+- claim 20/20：**ready 18，18 份都推到 AI-Life-Mentor `origin/main` 且本地/远端 blob 逐条一致**；failed 2（都是 `isolate-source`）。
+- 视频：今日 18 份交付资料里 **13 条 ready**（60.3–80.7 s，Learn API 回读有 `stream_url`），5 条被面板失效挡住。
+- 三条真因：①开工前来源面板 0 条选中 → 八块创建瓦片全禁用（勾一条即恢复，deck 探针只报「对话没打开」）；②导入后来源卡还停在 URL 占位标题，隔离脚本只认 video_id 与目录标题，匹配 0 条即失败；③工作本跑完 20 条后 Studio 渲染 0 瓦片，视频驱动把 4 条记成 `dialog failed`、1 条停在 generating。
+- 本场操作失误：分段脚本没有「同因连续失败就停」，13 条之后继续跑了 37 条补库候选，全因工作本没有同名来源记成 failed；16:16 已手工停掉。这些记录真实但会挡住后续自动选片。
+- 待本人定：2 条图文是否重试（需先让隔离接受 URL 占位名）；5 条视频是否重做；37 条补库记录怎么处理；两处看门狗是否修；LAG 主分支是否推送。
+- 详情：`ProjectInfo/sessions/2026-1205-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261205T0740-scheduled/batch-report.json`。
+
 ## 1135 收集端：图文 5+15、视频 3（2026-12-04 · 决策：無涘｜记录：DSH）
 
 - claim 20/20：**ready 5，五条都推到 AI-Life-Mentor `origin/main` 并回读 blob**；failed 15。
