@@ -27,6 +27,27 @@ BROWSER_DIR="$ROOT/automation/browser"
 PROFILE="${LAG_BROWSER_PROFILE:-$HOME/.local/state/learn-about-games/browser-profile}"
 CDP_PORT="${LAG_CDP_PORT:-9223}"
 RESTART_EVERY="${LAG_RESTART_EVERY:-6}"
+CONTROL_PLANE_FILE="${PWE_CONTROL_PLANE_PATH:-$HOME/.local/share/pwe-harness/control-plane.json}"
+
+control_plane_mode() {
+  [[ -f "$CONTROL_PLANE_FILE" ]] || { echo "standard"; return 0; }
+  python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d.get("mode","standard"))' "$CONTROL_PLANE_FILE" 2>/dev/null || echo "standard"
+}
+
+cleanup_browser() {
+  if [[ "${LAG_KEEP_BROWSER:-0}" == "1" ]]; then
+    return 0
+  fi
+  if cdp_up || pgrep -f "user-data-dir=$PROFILE" >/dev/null 2>&1; then
+    echo "BROWSER_CLEANUP $(date '+%H:%M:%S') closing dedicated profile=$PROFILE"
+    pkill -TERM -f "automation/browser/launch.cjs" >/dev/null 2>&1 || true
+    pkill -TERM -f "user-data-dir=$PROFILE" >/dev/null 2>&1 || true
+    sleep 2
+    pkill -KILL -f "user-data-dir=$PROFILE" >/dev/null 2>&1 || true
+  fi
+}
+
+trap cleanup_browser EXIT INT TERM
 
 cdp_up() { curl --silent --max-time 2 "http://127.0.0.1:$CDP_PORT/json/version" >/dev/null 2>&1; }
 
@@ -93,6 +114,12 @@ fail_streak=0
 
 echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY stop_after_repeated_fails=$STOP_AFTER_REPEATED_FAILS"
 
+cp_mode="$(control_plane_mode)"
+if [[ "$cp_mode" == "paused" || "$cp_mode" == "quiet" ]]; then
+  echo "BATCH_STOP control_plane_mode=$cp_mode"
+  exit 0
+fi
+
 # Reuse only a browser that really shows the notebook and renders the panel. A leftover Chrome
 # from an earlier run answers on the CDP port with no notebook page, which used to make the
 # first item fail as "deck_unavailable" without any claim.
@@ -104,6 +131,11 @@ else
 fi
 
 while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
+  cp_mode="$(control_plane_mode)"
+  if [[ "$cp_mode" == "paused" || "$cp_mode" == "quiet" ]]; then
+    echo "BATCH_STOP control_plane_mode=$cp_mode"
+    break
+  fi
   preflight=$(python3 "$ROOT/scripts/notebooklm_producer.py" preflight \
       --catalog "$ROOT/src/data/resources.json" --inbox "$INBOX" \
       --state-dir "$STATE_DIR" --limit 1 2>&1)

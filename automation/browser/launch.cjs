@@ -28,8 +28,23 @@ const { chromium } = require('@playwright/test');
       ...extraArgs,
     ],
   });
+  const ttlSeconds = Number(process.env.LAG_BROWSER_TTL_SECONDS ?? 3600);
   const page = ctx.pages()[0] || await ctx.newPage();
   await page.goto(startUrl, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-  console.log(`BROWSER_UP profile=${profile} port=${port} headless=${headless}`);
+  console.log(`BROWSER_UP profile=${profile} port=${port} headless=${headless} ttl=${ttlSeconds}`);
+  let shuttingDown = false;
+  const shutdown = async (reason) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`BROWSER_SHUTDOWN reason=${reason} port=${port}`);
+    await ctx.close().catch(() => {});
+    process.exit(0);
+  };
+  process.on('SIGTERM', () => { void shutdown('sigterm'); });
+  process.on('SIGINT', () => { void shutdown('sigint'); });
+  ctx.on('close', () => { if (!shuttingDown) process.exit(0); });
+  if (Number.isFinite(ttlSeconds) && ttlSeconds > 0) {
+    setTimeout(() => { void shutdown(`ttl_${ttlSeconds}s`); }, ttlSeconds * 1000).unref();
+  }
   await new Promise(() => {});
 })().catch((e) => { console.error('LAUNCH_FAIL:', e.message.split('\n')[0]); process.exit(1); });
