@@ -1,0 +1,107 @@
+{
+  "run_id": "batch-20261207T0740-scheduled",
+  "recorded_at": "2026-12-07T07:42:50+08:00",
+  "recorded_by": "DSH headless（无人值守定时任务）",
+  "preflight_status": "ready_to_claim",
+  "attempted": 0,
+  "ready": 0,
+  "failed": 0,
+  "skipped": 0,
+  "remaining_today": 20,
+  "stop_reason": "runtime-blocked: 本会话文件沙箱只允许写 Learn-About-Games 工作区，收集链路必需的三个写入位置全部被拒；未 claim、未调用 NotebookLM、未消耗配额。",
+  "preflight": {
+    "path": "ProjectInfo/evidence/2026-1207-collect-blocked/preflight.json",
+    "candidate_count": 2454,
+    "remaining_today": 20,
+    "first_candidates": [
+      {
+        "resource_id": "youtube-Xd3M94487MA",
+        "title": "Adventures in III Audio: 'Yoku's Island Express'"
+      },
+      {
+        "resource_id": "youtube-MKX45_riWQA",
+        "title": "Interactive Wind and Vegetation in 'God of War'"
+      },
+      {
+        "resource_id": "youtube-ZOAMrJg9O6s",
+        "title": "Costume in Games: Integrating a Costume Designer into the Character Pipeline"
+      },
+      {
+        "resource_id": "youtube-PflXpgNRFok",
+        "title": "Geena Davis and Mitu Khandaker on Masculinity in Video Games and the Gaming Community"
+      },
+      {
+        "resource_id": "youtube-xCZwEACWowc",
+        "title": "Games as Community Driven Care: A Case Study of Co-design for Aphasia"
+      }
+    ],
+    "note": "本次预检是唯一候选清单；因运行时阻塞，没有任何候选被 claim。"
+  },
+  "runtime_checks": {
+    "sandbox_mode": "workspace-write",
+    "workspace": "/Users/haodong/Documents/GitHub/Learn-About-Games",
+    "writable_probe": {
+      "workspace": "ok",
+      "/tmp": "ok",
+      "state_dir": "denied",
+      "browser_profile": "denied",
+      "ai_life_mentor": "denied"
+    },
+    "browser_readiness": "not-performed",
+    "browser_reason": "浏览器需写隔离画像目录（1.5GB，~/.local/state/learn-about-games/browser-profile）；沙箱拒绝该写入，启动 headed Chrome 必然失败。未尝试启动，避免污染现有画像与登录态。",
+    "cdp_9223": "closed",
+    "running_chrome_on_profile": 0,
+    "claims_today_before_run": 0
+  },
+  "blocked_operations": [
+    {
+      "step": "state-dir",
+      "command": "mkdir -p ~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261207T0740-scheduled",
+      "result": "Operation not permitted（沙箱 workspace-write）"
+    },
+    {
+      "step": "sandbox-escalation",
+      "command": "同一预检命令以 danger-full-access 重试",
+      "result": "Error: sandbox escalation to \"danger-full-access\" requires approval, but no approval channel is available"
+    },
+    {
+      "step": "state-file-probe",
+      "command": "touch ~/.local/state/learn-about-games/notebooklm-daily/.dsh-probe",
+      "result": "DENIED"
+    },
+    {
+      "step": "browser-profile-probe",
+      "command": "touch ~/Library/Caches/.dsh-probe",
+      "result": "DENIED"
+    },
+    {
+      "step": "delivery-repo-probe",
+      "command": "touch /Users/haodong/Documents/GitHub/AI-Life-Mentor/.dsh-probe",
+      "result": "DENIED"
+    },
+    {
+      "step": "dsh-profile-boot",
+      "command": "dsh headless --help",
+      "result": "EPERM: ~/.dsh/profiles/headless/cordis.yml（证明子进程同样受限，无法用外层脚本绕过）"
+    }
+  ],
+  "why_this_blocks_the_contract": [
+    "producer 的 ledger / 每日 20 次 claim 计数 / 运行记录都在 STATE_DIR（仓库外）；换到仓库内会与既有 500 条 ledger 分叉，未来轮次看不到本轮 claim。",
+    "交付必须把 ready JSON 写进 AI-Life-Mentor/notebooklm-resources 并从该仓提交推送到 origin/main，再回读 blob；仓库外写入被拒，交付无法完成。",
+    "NotebookLM 需要已登录的隔离 Chrome 画像；画像目录写入被拒，headed 浏览器无法启动（技能要求 headed，headless 会被 location=unsupported 拦截）。"
+  ],
+  "not_done": [
+    "浏览器就绪检查（未启动浏览器）",
+    "候选 claim 与 NotebookLM 生成（四项资产）",
+    "图床上传与 URL 回读",
+    "ready JSON 发布与 AI-Life-Mentor 远端交付",
+    "可选私人视频阶段（automation/run-learning-video-batch.mjs --max 20）",
+    "prune-delivered-notebooklm.py 清理"
+  ],
+  "recommended_fix": "给该定时任务（dsh:collect-resources / 07:40 会话）放宽为 danger-full-access，或至少允许写 ~/.local/state/learn-about-games、隔离浏览器画像与 AI-Life-Mentor 仓；放宽后重跑本任务即可，本轮未消耗 claim 与 NotebookLM 配额。",
+  "cost": {
+    "claim_consumed": 0,
+    "notebooklm_calls": 0,
+    "external_api_cost_usd": 0
+  }
+}
