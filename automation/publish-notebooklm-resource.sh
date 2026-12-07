@@ -62,28 +62,32 @@ PY
 branch="$(git -C "$ai_root" branch --show-current)"
 [[ "$branch" == "main" ]] || { echo "拒绝从非 main 分支推送：$branch" >&2; exit 1; }
 git -C "$ai_root" remote get-url origin >/dev/null
-if ! git -C "$ai_root" diff --cached --quiet; then
-  echo "AI-Life-Mentor 已有暂存改动，拒绝混入资源提交" >&2
-  exit 1
-fi
 
 relative_path="${resource_real#"$ai_root/"}"
-tracked_path="$(git -C "$ai_root" ls-tree -r --name-only HEAD -- "$relative_path")"
-resource_already_committed=false
-if [[ "$tracked_path" == "$relative_path" ]] && git -C "$ai_root" diff --quiet HEAD -- "$relative_path"; then
-  resource_already_committed=true
-else
-  git -C "$ai_root" add -- "$relative_path"
-  staged_paths="$(git -C "$ai_root" diff --cached --name-only)"
-  if [[ "$staged_paths" != "$relative_path" ]]; then
-    git -C "$ai_root" reset -- "$relative_path" >/dev/null
-    echo "暂存文件不是单一目标资源，已停止：$staged_paths" >&2
-    exit 1
-  fi
+dirty_index=false
+if ! git -C "$ai_root" diff --cached --quiet; then
+  dirty_index=true
+  echo "AI-Life-Mentor 主工作区已有其他会话的暂存改动，改用隔离临时工作树仅交付目标资源（不触碰主暂存区）" >&2
 fi
 
-if [[ "$resource_already_committed" != true ]]; then
-  git -C "$ai_root" commit -m "feat: publish NotebookLM resource $resource_id"
+if [[ "$dirty_index" != true ]]; then
+  tracked_path="$(git -C "$ai_root" ls-tree -r --name-only HEAD -- "$relative_path")"
+  resource_already_committed=false
+  if [[ "$tracked_path" == "$relative_path" ]] && git -C "$ai_root" diff --quiet HEAD -- "$relative_path"; then
+    resource_already_committed=true
+  else
+    git -C "$ai_root" add -- "$relative_path"
+    staged_paths="$(git -C "$ai_root" diff --cached --name-only)"
+    if [[ "$staged_paths" != "$relative_path" ]]; then
+      git -C "$ai_root" reset -- "$relative_path" >/dev/null
+      echo "暂存文件不是单一目标资源，已停止：$staged_paths" >&2
+      exit 1
+    fi
+  fi
+
+  if [[ "$resource_already_committed" != true ]]; then
+    git -C "$ai_root" commit -m "feat: publish NotebookLM resource $resource_id"
+  fi
 fi
 # The inbox remote also receives other writers (site pipeline, other sessions), so a push can
 # be rejected even though this commit is fine. Retry once on top of the remote: rebase the
@@ -97,6 +101,7 @@ deliver_in_clean_worktree() {
   # NB: zsh ties the array `path` to PATH, so a local variable named `path` would empty
   # PATH inside this function (mktemp/git then report 'command not found'). Use `rel`.
   local tmp wt staged parent rc=0 rel pending
+  git -C "$ai_root" fetch origin main --quiet || { echo "拉取 origin/main 失败" >&2; return 1; }
   tmp="$(mktemp -d "${TMPDIR:-/tmp}/lag-deliver.XXXXXX")" || return 1
   wt="$tmp/wt"
   if ! git -C "$ai_root" worktree add --detach "$wt" origin/main >/dev/null 2>&1; then
@@ -104,20 +109,29 @@ deliver_in_clean_worktree() {
     echo "临时交付工作树创建失败" >&2
     return 1
   fi
-  # Publish every inbox resource still pending locally, not only this item's file, so an
-  # earlier undelivered ready file is not stranded by a later successful delivery.
-  pending="$(git -C "$ai_root" -c core.quotePath=false diff --name-only origin/main HEAD | grep '^notebooklm-resources/' || true)"
-  if [[ -z "${pending//$'\n'/}" ]]; then
-    pending="$relative_path"
-  fi
+  # Publish every inbox resource still pending locally plus the current target file, so an
+  # earlier undelivered ready file is not stranded and dirty-index bypass still delivers this item.
+  pending="$(
+    {
+      git -C "$ai_root" -c core.quotePath=false diff --name-only origin/main HEAD | grep '^notebooklm-resources/' || true
+      printf '%s\n' "$relative_path"
+    } | awk 'NF && !seen[$0]++'
+  )"
   while IFS= read -r rel; do
     [[ -n "$rel" ]] || continue
+    [[ -f "$ai_root/$rel" ]] || continue
     mkdir -p "$wt/$(dirname "$rel")"
     cp "$ai_root/$rel" "$wt/$rel"
     git -C "$wt" add -- "$rel"
   done <<< "$pending"
   staged="$(git -C "$wt" diff --cached --name-only)"
-  if [[ -z "$staged" ]] || printf '%s\n' "$staged" | grep -vq '^notebooklm-resources/'; then
+  if [[ -z "$staged" ]]; then
+    git -C "$ai_root" worktree remove --force "$wt" >/dev/null 2>&1 || true
+    rm -rf "$tmp"
+    echo "目标资源与 origin/main 一致，无需重复提交" >&2
+    return 0
+  fi
+  if printf '%s\n' "$staged" | grep -vq '^notebooklm-resources/'; then
     git -C "$ai_root" worktree remove --force "$wt" >/dev/null 2>&1 || true
     rm -rf "$tmp"
     echo "临时交付工作树暂存的文件不是 inbox 资源：$staged" >&2
@@ -204,7 +218,11 @@ push_or_rebase() {
   git -C "$ai_root" push origin main
 }
 
-push_or_rebase
+if [[ "$dirty_index" == true ]]; then
+  deliver_in_clean_worktree
+else
+  push_or_rebase
+fi
 
 remote_tracked_path="$(git -C "$ai_root" ls-tree -r --name-only origin/main -- "$relative_path")"
 if [[ "$remote_tracked_path" != "$relative_path" ]]; then
