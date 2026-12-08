@@ -62,3 +62,8 @@
 - 驱动日志：同目录 `driver.log`、`driver2.log`、`driver3.log`、`driver4.log`、`video.log`
 - 预检原始 JSON：同目录 `preflight.json`；浏览器就绪：`browser-readiness.json`
 - 清理回执：`retention-20261208T210329856358.json`
+
+## 结果：部署已通过
+
+- `8487b28` 的部署工作流 `conclusion: success`：构建 161 页、Chromium e2e 171 项通过（2 workers，10.2 分钟）、Pages 部署完成；线上 `https://playwithexperiences.github.io/Learn-About-Games/` 与 `/careers/` 均 HTTP 200。
+- 三次失败的定量对照：`b406bab` 64.42（限 64）、rerun 67.42（限 64）、`0774626` 19（限 16）、`8487b28` 通过（限 24，本机 8）。
