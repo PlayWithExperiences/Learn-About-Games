@@ -53,10 +53,17 @@ NOTEBOOK_URL = os.environ.get(
     "LAG_NOTEBOOK_URL",
     "https://notebook.google.com/notebook/a136176d-c17c-4466-8f0b-c7b5f314c5f1")
 
-ICON = {"infographic": "stacked_bar_chart", "mindmap": "flowchart", "slides": "tablet"}
+ICON = {"infographic": "stacked_bar_chart", "mindmap": "flowchart", "slides": "slides"}
+# The deck card's leading icon text was `tablet` until 2026-12-08, when every deck card in the
+# production notebook started rendering as `slides …` (Material Symbols rename, not a data
+# change; 517 cards at that moment). A card generated before the rename can still be the newest
+# deck in the panel, so both spellings count as this artifact type instead of failing a whole
+# item at the card wait (observed: item youtube-Xd3M94487MA burned its 2700 s cap).
+ICON_ALIASES = {"slides": ("slides", "tablet"), "tablet": ("slides", "tablet")}
 # Wording NotebookLM uses in an artifact card that failed to generate; used to fail fast
 # with the real reason instead of waiting out the card cap.
-KIND_WORDS = {"stacked_bar_chart": "信息图", "flowchart": "思维导图", "tablet": "演示文稿"}
+KIND_WORDS = {"stacked_bar_chart": "信息图", "flowchart": "思维导图",
+              "slides": "演示文稿", "tablet": "演示文稿"}
 GENERATING_RE = re.compile(r"正在生成|生成中|Generating", re.I)
 FAILURE_RE = re.compile(r"未能生成|生成失败|Failed to generate", re.I)
 
@@ -462,7 +469,7 @@ def find_new_card(icon: str, known: Mapping[tuple[str, str], int], cards: list[s
         parsed = parse_card(text)
         if FAILURE_RE.search(text):
             continue  # fresh failures are classify_cards' business, not a finished card
-        if parsed[0] != icon or not parsed[1]:
+        if parsed[0] not in ICON_ALIASES.get(icon, (icon,)) or not parsed[1]:
             continue
         occurrences.setdefault(parsed, []).append(text)
     window_min = None
