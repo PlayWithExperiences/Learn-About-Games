@@ -143,7 +143,17 @@ test('collapses absent career evidence and reveals one full-width natural-height
   const disclosuresBox = await disclosures.boundingBox();
   const selectedBox = await selectedProfile.boundingBox();
   if (!controlsBox || !disclosuresBox || !selectedBox) throw new Error('Missing career controls or selected profile bounds');
-  expect(selectedBox.y - (controlsBox.y + controlsBox.height)).toBeLessThanOrEqual(64);
+  // Measure the design gap (`.career-summaries` margin-top: 0.5rem) instead of the distance
+  // to the profile card. The old `<= 64` bound included the disclosures heading's line box,
+  // whose height depends on the CJK font available: 44.42px on macOS (Kaiti SC) but 56-59px
+  // on the Ubuntu runner's serif fallback, so the same layout measured 64.42 and 67.42 there
+  // and failed two CI runs on an unchanged page (2026-12-08). The intent — the profile appears
+  // immediately after the controls, with no collapsed evidence area in between — is preserved
+  // and now independent of font metrics.
+  const gapAfterControls = disclosuresBox.y - (controlsBox.y + controlsBox.height);
+  expect(gapAfterControls).toBeGreaterThanOrEqual(0);
+  expect(gapAfterControls).toBeLessThanOrEqual(16);
+  expect(selectedBox.y).toBeGreaterThanOrEqual(disclosuresBox.y);
   expect(disclosuresBox.width).toBeGreaterThanOrEqual(controlsBox.width - 2);
   expect(selectedBox.width).toBeGreaterThanOrEqual(disclosuresBox.width - 2);
   expect(await disclosures.evaluate((element) => {
