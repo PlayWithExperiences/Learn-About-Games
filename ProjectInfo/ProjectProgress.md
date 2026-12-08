@@ -40,7 +40,8 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 - 视频 17 条 ready（64.3–105.6 s，Learn 回读全部 ready 且有 `stream_url`），3 条 failed（1 来源不在本、2 成片 25 分钟未出现）；12-06 遗留 `export_pending` 成片补完。
 - 两个新故障已定位：①NotebookLM 把 deck 卡图标文字从 `tablet` 改成 `slides`，等待逻辑认不出，第 1 条白等 45 分钟（已加 `ICON_ALIASES` 两行兼容，属管线改动，已报备）；②浏览器两次崩溃（CDP `fetch failed`）+ 两次 Studio 面板 `panel:false`，改成每条完成后重开浏览器才稳。
 - 授权补做：第 1、3 条经 `retry` + `finish-notebooklm-item.py` 只补导出发布，未重新生成。
-- 待本人定：4 条 failed 是否重试（2 条需重导来源）；LAG 主分支推送。
+- LAG 主分支已推送 `9b3a0be..b406bab`（快进，`npm test` 267 项、自动化测试 11 项通过，部署工作流随提交核对）；無涘 同日把该推送改为长期授权，流程写进共享技能。
+- 待本人定：4 条 failed 是否重试（2 条需重导来源）。
 - 详情：`ProjectInfo/sessions/2026-1208-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261208T0740-scheduled/batch-report.json`；清理回执 `retention-20261208T210329856358.json`（0 项）。
 
 ## 1630 收集端：图文 18+2、视频 13（2026-12-05 · 决策：無涘｜记录：DSH）
