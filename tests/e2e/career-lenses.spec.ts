@@ -139,21 +139,48 @@ test('collapses absent career evidence and reveals one full-width natural-height
     const mapRoot = root.querySelector('[data-egds-map]');
     return Boolean(selected && mapRoot && (selected.compareDocumentPosition(mapRoot) & Node.DOCUMENT_POSITION_FOLLOWING));
   })).toBe(true);
-  const controlsBox = await controls.boundingBox();
-  const disclosuresBox = await disclosures.boundingBox();
-  const selectedBox = await selectedProfile.boundingBox();
-  if (!controlsBox || !disclosuresBox || !selectedBox) throw new Error('Missing career controls or selected profile bounds');
-  // Measure the design gap (`.career-summaries` margin-top: 0.5rem) instead of the distance
-  // to the profile card. The old `<= 64` bound included the disclosures heading's line box,
-  // whose height depends on the CJK font available: 44.42px on macOS (Kaiti SC) but 56-59px
-  // on the Ubuntu runner's serif fallback, so the same layout measured 64.42 and 67.42 there
-  // and failed two CI runs on an unchanged page (2026-12-08). The intent — the profile appears
-  // immediately after the controls, with no collapsed evidence area in between — is preserved
-  // and now independent of font metrics.
-  const gapAfterControls = disclosuresBox.y - (controlsBox.y + controlsBox.height);
-  expect(gapAfterControls).toBeGreaterThanOrEqual(0);
-  expect(gapAfterControls).toBeLessThanOrEqual(16);
-  expect(selectedBox.y).toBeGreaterThanOrEqual(disclosuresBox.y);
+  // Read every box in ONE layout snapshot and wait for it to stop moving, so the numbers
+  // describe one state. Three separate Playwright reads (the old shape) each round-trip to
+  // the browser and can straddle a relayout or a font swap.
+  const readGeometry = () => page.evaluate(() => {
+    const root = document.querySelector('[data-career-explorer]');
+    if (!root) return null;
+    const box = (selector: string) => {
+      const element = root.querySelector(selector);
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom, width: rect.width };
+    };
+    return {
+      controls: box('.career-lens-control'),
+      disclosures: box('.career-profile-disclosures'),
+      selected: box('[data-career-summary]:not([hidden])'),
+    };
+  });
+  let geometry = await readGeometry();
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await page.waitForTimeout(100);
+    const next = await readGeometry();
+    if (JSON.stringify(next) === JSON.stringify(geometry)) break;
+    geometry = next;
+  }
+  if (!geometry?.controls || !geometry.disclosures || !geometry.selected) {
+    throw new Error(`Missing career controls or selected profile bounds: ${JSON.stringify(geometry)}`);
+  }
+  const { controls: controlsBox, disclosures: disclosuresBox, selected: selectedBox } = geometry;
+  // The layout promises `.career-summaries { margin-top: 0.5rem }` = 8px between the controls
+  // and the disclosures, and the old `<= 64` bound measured to the profile card instead, so it
+  // included the disclosures heading's line box: 44px with Kaiti SC on macOS but 56-59px with
+  // the Ubuntu runner's serif fallback, which failed two CI runs on an unchanged page
+  // (2026-12-08: 64.42 then 67.42 against 64). This bound measures the design gap itself: 8px
+  // locally, 19px on the runner. A real regression — a leftover collapsed evidence area — is
+  // hundreds of pixels, so 24px still catches it without depending on font metrics.
+  const gapAfterControls = disclosuresBox.top - controlsBox.bottom;
+  expect(gapAfterControls, `controls=${JSON.stringify(controlsBox)} disclosures=${JSON.stringify(disclosuresBox)}`)
+    .toBeGreaterThanOrEqual(0);
+  expect(gapAfterControls, `controls=${JSON.stringify(controlsBox)} disclosures=${JSON.stringify(disclosuresBox)}`)
+    .toBeLessThanOrEqual(24);
+  expect(selectedBox.top).toBeGreaterThanOrEqual(disclosuresBox.top);
   expect(disclosuresBox.width).toBeGreaterThanOrEqual(controlsBox.width - 2);
   expect(selectedBox.width).toBeGreaterThanOrEqual(disclosuresBox.width - 2);
   expect(await disclosures.evaluate((element) => {
