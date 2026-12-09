@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1910 收集端：图文 18+2、视频 20（2026-12-09 · 决策：無涘长期授权｜记录：DSH）
+
+- claim 20/20：**ready 18、failed 2**；18 份都推到 AI-Life-Mentor `origin/main` 且本地/远端 blob 逐条一致；18 份思维导图都有「全部展开」层级 3、折叠 0 的证据。
+- 视频 **20 条 ready、0 失败**（64.1–82.1 s），Learn API 回读全部 `ready` 且有 `stream_url`；开工前界面用量 17%（重置 4:38 PM）、每周 11%，未遇配额阻断。
+- 两条失败：`kGvqlLlZUis` 信息图卡片 2700 s 未出现（`generation`）；`dKS2kaI3aXE` 思维导图导出脚本返回 1（`export`）。均已留痕，未自动重试。
+- 运行故障一处并已处置：手工预启动的浏览器漏带 `LAG_BROWSER_TTL_SECONDS`，默认 3600 s 在 08:42 自关，第 4 条读到 `fetch failed`；按 headed + LocalNetworkAccessChecks + TTL 43200 s 重开后恢复。隐患：批量脚本自己不设 TTL 时，外部预启动的浏览器会在 60 分钟后自关。
+- 清理 0 项（回执 `retention-20261209T191118832832.json`）；浏览器与驱动进程已收。
+- 待本人定：2 条 failed 是否重试；浏览器 TTL 是否写进 `run-notebooklm-batch.sh`。
+- 详情：`ProjectInfo/sessions/2026-1209-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261209T0740-scheduled/batch-report.json`。
+
 ## 2105 收集端：图文 14+4、视频 17（2026-12-08 · 决策：無涘｜记录：DSH）
 
 - claim 20/20 用尽（18 条 ledger 条目 + 2 次 retry 尝试）：**ready 14、failed 4**；14 份都推到 AI-Life-Mentor `origin/main` 且 blob 逐条一致；ledger 336 ready / 179 failed。
