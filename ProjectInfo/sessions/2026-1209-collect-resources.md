@@ -32,4 +32,5 @@
 
 - 清理：`prune-delivered-notebooklm.py --apply` 删除 0 项、无 issues（回执 `retention-20261209T191118832832.json`）。
 - 浏览器已关，无残留 item/driver 进程。
+- LAG 主分支推送 `7075edb`（只含本轮会话记录与本段进度），部署工作流 run 48289238323 **success**；线上首页与 `/resources/` 均 HTTP 200。
 - 待本人定：2 条 failed 是否重试；浏览器 TTL 是否写进批量脚本。
