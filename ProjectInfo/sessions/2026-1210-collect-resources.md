@@ -41,7 +41,8 @@
 ## 验证与收尾
 
 - `npm test`：25 个文件、267 项通过；`node --test tests/automation/*.test.mjs`：11 项通过。
-- 清理：`prune-delivered-notebooklm.py --apply` **失败**——18:35 时 `git ls-remote` 连 github 超时（30 s 上限）。按技能要求保留本地副本、不改已交付状态，本轮清理为 0 项；网络恢复后需重跑该命令补做核对。
+- 清理：`prune-delivered-notebooklm.py --apply` 跑通但**清理 0 项**——图床 `IMGStorage` 的 `git ls-remote` 连 github 超时（30 s 上限），工具按设计保留全部媒体副本。回执 `retention-20261210T184236520533.json`；按技能要求已交付状态不受影响，网络稳定后需重跑该命令补做核对（现保留 120 个媒体文件）。
 - 视频暂存目录已空（18 条登记成功后自动清掉）。
 - 浏览器与驱动进程已关。
+- LAG 主分支推送 `2b4a795`（只含本轮会话记录与本段进度），部署工作流 run 48527429876 **success**；线上首页 HTTP 200，`/resources/` 返回 200 并收到 1.79 MB 正文，但连接在 60 s 内未主动关闭（与内容、状态无关的传输表现）。
 - 待本人定：3 条 failed 是否重试；2 条视频是否重做；清理核对何时补跑。

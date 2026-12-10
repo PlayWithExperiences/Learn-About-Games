@@ -41,7 +41,8 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 - 三条失败：`zHtEFNtrpt8` 演示文稿卡 2700 s 未出现（`generation`）；`e7p4GPqpf18` 导图导出脚本返回 1（`export`）；`F_3kTjcYwKw` 来源隔离失败（`isolate-source`）。均留痕、未自动重试。
 - 网络故障：github 多次断开，5 份 ready 的推送首轮失败，只重跑推送后全部回读一致；**另有一处越界**——手工 `git push` 把另一会话的提交 `5eb1bbca` 一并推到 AI-Life-Mentor 远端，已在会话记录写明。
 - 两条视频失败（`m5KJSAj4afg`、`VhXNStjri9Q`）：提交后 Studio 出现「未能生成视频概览」错误卡，25 分钟未出成片。
-- 清理 0 项：`prune` 因 `git ls-remote` 超时未完成，本地副本保留待重跑。
+- 清理 0 项：`prune` 跑通但图床 `IMGStorage` 的 `ls-remote` 超时，全部媒体副本保留（回执 `retention-20261210T184236520533.json`）。
+- 已推送 `2b4a795`，部署工作流 run 48527429876 **success**，线上首页 HTTP 200、`/resources/` HTTP 200。
 - 待本人定：3 条图文是否重试；2 条视频是否重做；清理核对何时补跑。
 - 详情：`ProjectInfo/sessions/2026-1210-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261210T0740-scheduled/batch-report.json`。
 
