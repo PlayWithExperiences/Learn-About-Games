@@ -45,6 +45,7 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 - 视频阶段：3 ready（64.3–78.6 s）、17 failed。其中 16 条是工作本里没有同名来源，1 条 25 分钟未出卡。Learn API 回读 3 条全部 `ready` 且有 `stream_url`。开工前界面用量 6%（重置 8:38 AM）、每周 0%（Dec 18 7:38 AM）。
 - 清理：`prune-delivered-notebooklm.py --apply` 0 项、无 issues；本轮 6 份图床上传副本仍在 `runs/` 的条目目录里——工具只扫描传入的批次目录本身，这是既有口径，不等于远端核对失败。
 - 待本人定：是否批准修 `nblm-studio-list.cjs` 的输出 flush（一行改动）；本轮 1 条失败资源、17 条失败视频是否重试；16 条来源缺失的视频材料要不要把来源导回工作本。
+- 已推送 `c1f227a`，部署工作流 run 48694373488 **success**（Pages 部署 sha 与提交一致）；线上首页 HTTP 200、`/resources/` HTTP 200（13.8 MB）。
 - 详情：`ProjectInfo/sessions/2026-1211-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json`；清理回执 `retention-20261211T095549931383.json`。
 
 ## 1830 收集端：图文 17+3、视频 18（2026-12-10 · 决策：無涘长期授权｜记录：DSH）

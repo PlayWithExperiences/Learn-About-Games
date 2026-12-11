@@ -44,4 +44,5 @@
 
 - `node --test tests/automation/*.test.mjs`：11 项通过（本轮只改文档与留痕，收集管线未动）。
 - 浏览器与驱动进程已收；headed Chrome 用隔离画像、`LAG_CDP_PORT=9223`、`LAG_CHROME_ARGS=--disable-features=LocalNetworkAccessChecks`、`LAG_BROWSER_TTL_SECONDS=43200`。
+- LAG 主分支推送 `c1f227a`（只含本轮会话记录与进度段，别人的未提交改动没动），部署工作流 run 48694373488 **success**；Pages 部署 sha `c1f227a` 与提交一致，线上首页 HTTP 200（5,515 B）、`/resources/` HTTP 200（13,839,692 B）。
 - 待本人定：①是否批准修 `nblm-studio-list.cjs` 的输出 flush；②失败的 1 条资源、17 条视频是否重试；③16 条来源缺失的材料要不要把来源导回工作本；④条目目录是否纳入 prune。
