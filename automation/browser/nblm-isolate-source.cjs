@@ -29,6 +29,7 @@
 // (2026-09-14 07:33: eight sources were selected, deselecting seven needed seven
 // passes, so the loop stopped after six and left the target plus one other source
 // selected, failing the whole item and costing a claim).
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const keep = process.argv[2];
 const aliasArg = process.argv.find((a) => a.startsWith('--keep-alias='));
@@ -41,13 +42,13 @@ const dryRun = process.argv.includes('--dry-run');
 
 if (!keep) {
   console.error('usage: node nblm-isolate-source.cjs "<exact source name to keep>" [--settle-ms=3000] [--dry-run]');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -187,7 +188,7 @@ if (!keep) {
       + `total ${before.length}; near matches: ${JSON.stringify(near.slice(0, 5))}`);
     // An ambiguous or missing target must not cause any source changes.
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
 
   // Duplicate labels are legal now; name them so a recurring duplicate stays visible in the log.
@@ -202,7 +203,7 @@ if (!keep) {
     console.log('PLAN: need', before.filter((s) => s.checked && !matchesKeep(s)).length, 'deselect(s) out of', before.length, 'total');
     console.log('DRY_RUN_ONLY');
     ws.close();
-    process.exit(0);
+    exitNow(0);
   }
 
   // Each click removes exactly one checkbox from the selection, so the budget is the number
@@ -238,7 +239,7 @@ if (!keep) {
           + remaining + ' victim(s) still selected: ' + describe(next));
         await clearAll(next.length);
         ws.close();
-        process.exit(1);
+        exitNow(1);
       }
     } else {
       stuck = 0;
@@ -265,13 +266,13 @@ if (!keep) {
   if (checked.length === 1 && matchesKeep(checked[0])) {
     console.log('ISOLATED:', nameOf(checked[0].label));
     ws.close();
-    process.exit(0);
+    exitNow(0);
   }
   console.error('ISOLATE_FAIL: ' + checked.length + ' source(s) still selected: ' + describe(after));
   // Leave the notebook clean: a dirty selection used to fail every following item too.
   await clearAll(after.length);
   ws.close();
-  process.exit(1);
+  exitNow(1);
 
   // Best-effort: uncheck everything so the next item starts from a known state.
   async function clearAll(total) {
@@ -293,4 +294,4 @@ if (!keep) {
       console.error('CLEANUP_FAIL:', error.message);
     }
   }
-})().catch((e) => { console.error('ISOLATE_ERROR:', e.message.split('\n')[0]); process.exit(1); });
+})().catch((e) => { console.error('ISOLATE_ERROR:', e.message.split('\n')[0]); exitNow(1); });

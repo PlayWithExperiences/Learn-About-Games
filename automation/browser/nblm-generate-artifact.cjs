@@ -13,6 +13,7 @@
 //
 // Usage:
 //   LAG_CDP_PORT=9222 node nblm-generate-artifact.cjs <infographic|mindmap|slides> "<prompt>" "<keep-source fragment>"
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const type = process.argv[2];
 const prompt = process.argv[3];
@@ -23,14 +24,14 @@ const path = require('node:path');
 const LABELS = { infographic: '信息图', mindmap: '思维导图', slides: '演示文稿' };
 if (!LABELS[type] || !prompt || !keepSource) {
   console.error('usage: node nblm-generate-artifact.cjs <infographic|mindmap|slides> "<prompt>" "<keep-source fragment>"');
-  process.exit(2);
+  exitNow(2);
 }
 const label = LABELS[type];
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -136,7 +137,7 @@ const label = LABELS[type];
     return dialogOpen() ? 'dialog-open' : 'dialog did not open';
   })()`);
   console.log('STEP_OPEN:', opened);
-  if (!/dialog-open/.test(String(opened))) { console.error('GEN_FAIL: ' + opened); process.exit(1); }
+  if (!/dialog-open/.test(String(opened))) { console.error('GEN_FAIL: ' + opened); exitNow(1); }
 
   // 4) settings + isolation assertion, then fill and submit
   const result = await evaluate(`(async () => {
@@ -200,7 +201,7 @@ const label = LABELS[type];
     return {ok:true, settings, sourceCount: src};
   })()`);
   console.log('SUBMIT:', JSON.stringify(result));
-  if (!result || !result.ok) { console.error('GEN_FAIL: ' + JSON.stringify(result)); process.exit(1); }
+  if (!result || !result.ok) { console.error('GEN_FAIL: ' + JSON.stringify(result)); exitNow(1); }
 
   // 5) confirm generation actually started
   let after = before;
@@ -214,5 +215,5 @@ const label = LABELS[type];
   const started = after.some((a) => /正在生成|生成中|Generating/i.test(a));
   console.log(started ? 'GENERATION_STARTED' : 'GEN_UNCONFIRMED');
   ws.close();
-  process.exit(started ? 0 : 1);
-})().catch((e) => { console.error('GEN_FAIL:', e.message); process.exit(1); });
+  exitNow(started ? 0 : 1);
+})().catch((e) => { console.error('GEN_FAIL:', e.message); exitNow(1); });

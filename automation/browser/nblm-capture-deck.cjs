@@ -20,6 +20,7 @@
 //
 // Usage:
 //   LAG_CDP_PORT=9222 node nblm-capture-deck.cjs "<card title fragment>" <out-file> [--timeout-sec=240]
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -38,15 +39,15 @@ if (cardTitle === '--verify') {
   // Validation-only entry point, used by tests: a saved HTML error page or a truncated
   // container must never be accepted as a deck.
   const target = outFile;
-  if (!target || !fs.existsSync(target)) { console.error('usage: node nblm-capture-deck.cjs --verify <file>'); process.exit(2); }
+  if (!target || !fs.existsSync(target)) { console.error('usage: node nblm-capture-deck.cjs --verify <file>'); exitNow(2); }
   const result = verifyPptx(target);
   console.log(JSON.stringify(result));
-  process.exit(result.zip_signature && result.membersPresent && result.bytes >= 100000 ? 0 : 1);
+  exitNow(result.zip_signature && result.membersPresent && result.bytes >= 100000 ? 0 : 1);
 }
 
 if (!cardTitle || !outFile) {
   console.error('usage: node nblm-capture-deck.cjs "<card title fragment>" <out-file> [--timeout-sec=240]');
-  process.exit(2);
+  exitNow(2);
 }
 
 const host4 = (u) => { try { return new URL(u).host; } catch { return 'unparsable'; } };
@@ -93,12 +94,12 @@ function verifyPptx(file) {
 
 (async () => {
   const version = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json();
-  if (!version.webSocketDebuggerUrl) { console.error('DECK_FAIL: no browser websocket'); process.exit(1); }
+  if (!version.webSocketDebuggerUrl) { console.error('DECK_FAIL: no browser websocket'); exitNow(1); }
   const browser = await connect(version.webSocketDebuggerUrl);
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const pageInfo = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'))
     || list.find((t) => t.type === 'page');
-  if (!pageInfo) { console.error('DECK_FAIL: no notebook page target'); process.exit(1); }
+  if (!pageInfo) { console.error('DECK_FAIL: no notebook page target'); exitNow(1); }
   const page = await connect(pageInfo.webSocketDebuggerUrl);
 
   const evaluate = async (expression, t = 60000) => {
@@ -172,7 +173,7 @@ function verifyPptx(file) {
       return 'opened';
     })()`);
     console.log('OPEN:', opened);
-    if (opened !== 'opened') { console.error('DECK_FAIL: ' + opened); process.exit(1); }
+    if (opened !== 'opened') { console.error('DECK_FAIL: ' + opened); exitNow(1); }
 
     const clicked = await evaluate(`(async () => {
       const t = (e) => (e && e.textContent || '').replace(/\\s+/g,' ').trim();
@@ -188,12 +189,12 @@ function verifyPptx(file) {
       return 'clicked';
     })()`);
     console.log('MENU:', clicked);
-    if (clicked !== 'clicked') { console.error('DECK_FAIL: ' + clicked); process.exit(1); }
+    if (clicked !== 'clicked') { console.error('DECK_FAIL: ' + clicked); exitNow(1); }
 
     const urlDeadline = Date.now() + Math.min(timeoutSec, 90) * 1000;
     while (!pickAsset() && Date.now() < urlDeadline) await sleep(500);
     const asset = pickAsset();
-    if (!asset) { console.error('DECK_FAIL: the browser reported no download for this card'); process.exit(1); }
+    if (!asset) { console.error('DECK_FAIL: the browser reported no download for this card'); exitNow(1); }
     assetUrl = asset.url;
     console.log('ASSET_HOST:', host4(assetUrl), '| file:', asset.file,
                 '| events:', JSON.stringify(downloadEvents.map((d) => d.file)));
@@ -258,15 +259,15 @@ function verifyPptx(file) {
   while (!captured && !captureError && Date.now() < capDeadline) await sleep(500);
   try { await page.send('Fetch.disable', {}, 8000); } catch { /* ignore */ }
 
-  if (captureError) { console.error('DECK_FAIL: capture error: ' + captureError.message); process.exit(1); }
+  if (captureError) { console.error('DECK_FAIL: capture error: ' + captureError.message); exitNow(1); }
   if (!captured) {
     console.error('DECK_FAIL: no 200 response body captured; pauses=' + JSON.stringify(pauses.slice(0, 8)));
-    process.exit(1);
+    exitNow(1);
   }
   const check = verifyPptx(outFile);
   if (!check.zip_signature || !check.membersPresent || check.bytes < 100000) {
     console.error('DECK_FAIL: captured bytes are not a valid PPTX: ' + JSON.stringify(check));
-    process.exit(1);
+    exitNow(1);
   }
   // Best effort: leave the Studio panel in list mode. A viewer left open hides the create
   // buttons and makes the next item's pre-claim deck probe report a false "unavailable".
@@ -279,5 +280,5 @@ function verifyPptx(file) {
   console.log('SHA256:', check.sha256);
   console.log('OUT:', outFile);
   console.log('CAPTURE_OK');
-  process.exit(0);
-})().catch((e) => { console.error('DECK_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('DECK_FAIL:', e.message); exitNow(1); });

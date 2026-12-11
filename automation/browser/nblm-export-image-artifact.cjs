@@ -9,6 +9,7 @@
 // Usage: LAG_CDP_PORT=9222 node nblm-export-image-artifact.cjs "<card title fragment>" <out.png> [--match-n=N]
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -19,13 +20,13 @@ const matchN = Math.max(1, Number((process.argv.find((a) => a.startsWith('--matc
 
 if (!cardTitle || !outPng) {
   console.error('usage: node nblm-export-image-artifact.cjs "<card title fragment>" <out.png>');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -80,7 +81,7 @@ if (!cardTitle || !outPng) {
     return 'opened';
   })()`);
   console.log('OPEN:', opened);
-  if (opened !== 'opened') { console.error('IMAGE_FAIL: ' + opened); process.exit(1); }
+  if (opened !== 'opened') { console.error('IMAGE_FAIL: ' + opened); exitNow(1); }
 
   let src = null;
   for (let i = 0; i < 12; i++) {
@@ -93,7 +94,7 @@ if (!cardTitle || !outPng) {
     if (info && /lh3\./.test(info.host)) { src = info; break; }
     await new Promise((r) => setTimeout(r, 3000));
   }
-  if (!src) { console.error('IMAGE_FAIL: no lh3-hosted artifact image found in the viewer'); process.exit(1); }
+  if (!src) { console.error('IMAGE_FAIL: no lh3-hosted artifact image found in the viewer'); exitNow(1); }
   console.log('IMAGE:', src.w + 'x' + src.h, 'host:', src.host);
 
   const capture = path.join(__dirname, 'asset-capture.cjs');
@@ -105,10 +106,10 @@ if (!cardTitle || !outPng) {
 
   const buf = fs.readFileSync(outPng);
   const isPng = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  if (!isPng) { console.error('IMAGE_FAIL: captured bytes are not a PNG'); process.exit(1); }
+  if (!isPng) { console.error('IMAGE_FAIL: captured bytes are not a PNG'); exitNow(1); }
   const dims = `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}`;
   console.log('DIMS:', dims, '| expected:', `${src.w}x${src.h}`);
   if (dims !== `${src.w}x${src.h}`) console.error('WARN: captured dimensions differ from the rendered element');
   console.log('IMAGE_OK');
-  process.exit(0);
-})().catch((e) => { console.error('IMAGE_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('IMAGE_FAIL:', e.message); exitNow(1); });

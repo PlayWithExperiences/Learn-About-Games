@@ -19,6 +19,7 @@
 //
 // The page must already be showing the artifact (so img-src CSP allows that host).
 // Never prints the URL query string or any credential.
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const crypto = require('crypto');
 
@@ -30,7 +31,7 @@ const log = (...a) => { if (debug) console.error('[capture]', ...a); };
 
 if (!url || !outFile) {
   console.error('usage: node asset-capture.cjs <asset-url> <out-file>');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
@@ -38,7 +39,7 @@ if (!url || !outFile) {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'))
     || list.find((t) => t.type === 'page');
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
 
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
@@ -134,13 +135,13 @@ if (!url || !outFile) {
   if (captureError) {
     console.error('CAPTURE_FAIL:', captureError.message);
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
   if (!captured) {
     console.error('CAPTURE_FAIL: no 200 response body captured. pauses=' + JSON.stringify(pauses));
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
   ws.close();
-  process.exit(0);
-})().catch((e) => { console.error('CAPTURE_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('CAPTURE_FAIL:', e.message); exitNow(1); });

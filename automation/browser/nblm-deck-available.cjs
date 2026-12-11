@@ -9,12 +9,13 @@
 //
 // Exit codes: 0 = available, 3 = throttled, 1 = could not determine (treated as blocked).
 // Prints JSON: {"available":bool,"reason":str,"generateButtons":n}
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error(JSON.stringify({ available: false, reason: 'no notebook page target' })); process.exit(1); }
+  if (!page) { console.error(JSON.stringify({ available: false, reason: 'no notebook page target' })); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -109,11 +110,11 @@ const port = process.env.LAG_CDP_PORT || '9222';
     const value = r.result.value || { available: false, reason: 'empty probe result' };
     console.log(JSON.stringify(value));
     ws.close();
-    if (value.available) process.exit(0);
-    process.exit(/throttled/.test(value.reason) ? 3 : 1);
+    if (value.available) exitNow(0);
+    exitNow(/throttled/.test(value.reason) ? 3 : 1);
   } catch (e) {
     console.log(JSON.stringify({ available: false, reason: 'probe failed: ' + e.message }));
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
-})().catch((e) => { console.error(JSON.stringify({ available: false, reason: e.message })); process.exit(1); });
+})().catch((e) => { console.error(JSON.stringify({ available: false, reason: e.message })); exitNow(1); });

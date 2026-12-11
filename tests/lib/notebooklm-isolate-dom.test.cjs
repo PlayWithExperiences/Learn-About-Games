@@ -87,7 +87,7 @@ async function isolate(rows, keep, { alias = '', beforeToggle, afterClick, dryRu
     }
     close() {}
   }
-  const context = vm.createContext({
+  const sandbox = {
     process: {
       env: { LAG_CDP_PORT: 'fixture-only' },
       argv: ['node', scriptPath, keep, '--settle-ms=1', ...(alias ? [`--keep-alias=${alias}`] : []), ...(dryRun ? ['--dry-run'] : [])],
@@ -117,7 +117,15 @@ async function isolate(rows, keep, { alias = '', beforeToggle, afterClick, dryRu
       error: (...parts) => { if (!settled) logs.push(parts.join(' ')); },
     },
     Buffer,
-  });
+  };
+  // The probes terminate through the shared write-then-exit helper. This offline fixture has
+  // no module system, so resolve that one specifier to the fixture's own exit (2026-12-11);
+  // anything else is a real dependency the fixture cannot honour and must stay an error.
+  sandbox.require = (specifier) => {
+    if (specifier === './lib/exit.cjs') return { exitNow: (code = 0) => sandbox.process.exit(code) };
+    throw new Error(`offline fixture cannot require ${specifier}`);
+  };
+  const context = vm.createContext(sandbox);
   const execution = vm.runInContext(script, context, { filename: scriptPath, timeout: 1000 });
   execution.catch((error) => { if (!(error instanceof FixtureExit)) rejectExit(error); });
   let watchdog;

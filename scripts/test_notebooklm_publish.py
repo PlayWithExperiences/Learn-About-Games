@@ -17,9 +17,18 @@ class PublishScriptContractTests(unittest.TestCase):
         self.assertIn("git -C \"$ai_root\" add -- \"$relative_path\"", text)
         self.assertIn("git -C \"$ai_root\" ls-tree -r --name-only HEAD", text)
         self.assertIn("git -C \"$ai_root\" push origin main", text)
-        self.assertNotIn("--force", text)
+        # Guard the intent (never rewrite remote history), not a substring: since 2026-12-07
+        # the script removes its temporary delivery worktree with `worktree remove --force`,
+        # which is not a push. A retry is likewise allowed only after the remote rejected the
+        # push, so this contract checks the guarded message instead of banning "retry".
+        for line in text.splitlines():
+            if "--force" in line:
+                self.assertIn("worktree remove --force", line)
+        self.assertNotIn("push --force", text)
+        self.assertNotIn("push -f", text)
+        self.assertNotIn("force-with-lease", text)
         self.assertNotIn("git pull", text)
-        self.assertNotIn("retry", text.lower())
+        self.assertIn("推送失败且不是远端前进导致，不自动重推", text)
 
     def test_script_restricts_path_to_inbox_and_main(self):
         text = SCRIPT.read_text(encoding="utf-8")

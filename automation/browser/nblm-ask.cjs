@@ -4,19 +4,20 @@
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-ask.cjs "<prompt>" [--timeout-sec=120]
 // Prints: ANSWERS_BEFORE=<n> / SENT / ANSWERS_AFTER=<n>
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const prompt = process.argv[2];
 const timeoutSec = Number((process.argv.find((a) => a.startsWith('--timeout-sec=')) || '').split('=')[1] || 120);
 
 if (!prompt) {
   console.error('usage: node nblm-ask.cjs "<prompt>" [--timeout-sec=120]');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -77,7 +78,7 @@ if (!prompt) {
     return 'sent';
   })()`);
   console.log('SEND=' + sent);
-  if (!/sent/.test(String(sent))) { console.error('ASK_FAIL: ' + sent); process.exit(1); }
+  if (!/sent/.test(String(sent))) { console.error('ASK_FAIL: ' + sent); exitNow(1); }
 
   // wait until a NEW answer shows up (so callers can extract the right one)
   const deadline = Date.now() + timeoutSec * 1000;
@@ -89,5 +90,5 @@ if (!prompt) {
   }
   console.log('ANSWERS_AFTER=' + after);
   ws.close();
-  process.exit(after > before ? 0 : 2);
-})().catch((e) => { console.error('ASK_FAIL:', e.message); process.exit(1); });
+  exitNow(after > before ? 0 : 2);
+})().catch((e) => { console.error('ASK_FAIL:', e.message); exitNow(1); });

@@ -310,3 +310,14 @@ Studio 卡片字符串里，未读徽标 `未读` 夹在图标类名和标题之
   三者任一精确命中即保留，覆盖翻牌恰好落在 catalog 标题上的情况。`nblm-generate-artifact.cjs` 的重隔离调用不变（别名可选）。
 - 验证：全量单测 258 通过（+3 别名/翻牌用例）；真机三项——不存在 keep 拒判无副作用、真实标题 60 pass 隔离成功、
   主 miss＋别名命中隔离成功；事后重载页面恢复 61/61 全选，共享本无残留。失败的两条 ledger 保留，不自动重跑。
+
+## 2026-12-11 补记：探针输出必须完整交付（不得直接 process.exit）
+
+- 现象：`nblm-studio-list.cjs` 打印卡片 JSON 后 `process.exit()`。工作本到 744 卡时该 JSON 65,760 字节，
+  管道只收到 65,536 字节（末尾断在多字节字符中间），脚本退出码仍是 0；收集端把这读成「生成失败」还花了 claim。
+- 根因：`process.exit()` 立刻结束进程，写管道是异步的，缓冲区里没交给 fd 的部分被丢弃。写文件是同步的，
+  所以同一命令重定向到文件能拿到完整的 65,760 字节并正常解析。
+- 规则：**本目录不得直接调用 `process.exit()`**，一律用 `lib/exit.cjs` 的 `exitNow(code)`；它等
+  `stdout/stderr` 的 `writableLength` 归零（5 秒兜底）再退出。19 个探针、118 处调用已全部改完。
+- 回归：`tests/automation/browser-exit.test.mjs` 用大于 64 KiB 的真实管道写入验证（静态检查也禁止再出现裸 `process.exit()`）；
+  单测入口 `node --test tests/automation/browser-exit.test.mjs`。

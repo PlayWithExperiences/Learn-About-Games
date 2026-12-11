@@ -1,11 +1,12 @@
 // Print the notebook's source titles as JSON (de-duplicated).
 // Usage: LAG_CDP_PORT=9222 node nblm-list-sources.cjs
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -40,5 +41,5 @@ const port = process.env.LAG_CDP_PORT || '9222';
   });
   console.log(JSON.stringify({ sources: r.result.value }));
   ws.close();
-  process.exit(0);
-})().catch((e) => { console.error('LIST_SOURCES_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('LIST_SOURCES_FAIL:', e.message); exitNow(1); });

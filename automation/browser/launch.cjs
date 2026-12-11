@@ -3,6 +3,7 @@
 // The profile dir holds the Google login session. First run: headed, user logs in
 // by hand in the opened window. Later runs reuse the session without any login.
 // Never point the profile at a live user Chrome profile; never commit it to git.
+const { exitNow } = require('./lib/exit.cjs');
 const { chromium } = require('@playwright/test');
 
 (async () => {
@@ -38,13 +39,13 @@ const { chromium } = require('@playwright/test');
     shuttingDown = true;
     console.log(`BROWSER_SHUTDOWN reason=${reason} port=${port}`);
     await ctx.close().catch(() => {});
-    process.exit(0);
+    exitNow(0);
   };
   process.on('SIGTERM', () => { void shutdown('sigterm'); });
   process.on('SIGINT', () => { void shutdown('sigint'); });
-  ctx.on('close', () => { if (!shuttingDown) process.exit(0); });
+  ctx.on('close', () => { if (!shuttingDown) exitNow(0); });
   if (Number.isFinite(ttlSeconds) && ttlSeconds > 0) {
     setTimeout(() => { void shutdown(`ttl_${ttlSeconds}s`); }, ttlSeconds * 1000).unref();
   }
   await new Promise(() => {});
-})().catch((e) => { console.error('LAUNCH_FAIL:', e.message.split('\n')[0]); process.exit(1); });
+})().catch((e) => { console.error('LAUNCH_FAIL:', e.message.split('\n')[0]); exitNow(1); });

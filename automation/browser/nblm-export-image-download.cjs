@@ -7,6 +7,7 @@
 // real download event from the visible control, so this is that second path.
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-export-image-download.cjs "<card title fragment>" <out-dir> [--timeout-sec=180]
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const path = require('path');
 const port = process.env.LAG_CDP_PORT || '9222';
@@ -16,14 +17,14 @@ const timeoutSec = Number((process.argv.find((a) => a.startsWith('--timeout-sec=
 
 if (!cardTitle || !outDir) {
   console.error('usage: node nblm-export-image-download.cjs "<card title fragment>" <out-dir> [--timeout-sec=180]');
-  process.exit(2);
+  exitNow(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -82,7 +83,7 @@ fs.mkdirSync(outDir, { recursive: true });
     return 'clicked:' + label;
   })()`);
   console.log('MENU:', clicked);
-  if (!/^clicked:/.test(String(clicked))) { console.error('IMGDL_FAIL: ' + clicked); process.exit(1); }
+  if (!/^clicked:/.test(String(clicked))) { console.error('IMGDL_FAIL: ' + clicked); exitNow(1); }
 
   const before = new Set(fs.readdirSync(outDir));
   const deadline = Date.now() + timeoutSec * 1000;
@@ -97,7 +98,7 @@ fs.mkdirSync(outDir, { recursive: true });
       await new Promise((r) => setTimeout(r, 8000));
       if (fs.existsSync(p) && fs.statSync(p).size === a) {
         console.error('IMGDL_FAIL: download stalled at ' + a + ' B (' + partial + ')');
-        process.exit(1);
+        exitNow(1);
       }
       continue;
     }
@@ -109,14 +110,14 @@ fs.mkdirSync(outDir, { recursive: true });
       if (fs.statSync(p).size === a && a > 10000) { done = p; break; }
     }
   }
-  if (!done) { console.error('IMGDL_FAIL: no completed file within ' + timeoutSec + 's'); process.exit(1); }
+  if (!done) { console.error('IMGDL_FAIL: no completed file within ' + timeoutSec + 's'); exitNow(1); }
 
   const buf = fs.readFileSync(done);
   const isPng = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const isJpg = buf.slice(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
   const dims = isPng ? `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}` : 'n/a';
   console.log('FILE:', done, buf.length, 'bytes | png:', isPng, '| jpg:', isJpg, '| dims:', dims);
-  if (!isPng && !isJpg) { console.error('IMGDL_FAIL: not an image'); process.exit(1); }
+  if (!isPng && !isJpg) { console.error('IMGDL_FAIL: not an image'); exitNow(1); }
   console.log('IMGDL_OK');
-  process.exit(0);
-})().catch((e) => { console.error('IMGDL_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('IMGDL_FAIL:', e.message); exitNow(1); });

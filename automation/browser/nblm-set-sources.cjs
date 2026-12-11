@@ -8,17 +8,18 @@
 // have mixed in the previous candidate's lecture.
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-set-sources.cjs "<title fragment to KEEP>"
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const keep = process.argv[2];
 if (!keep) {
   console.error('usage: node nblm-set-sources.cjs "<title fragment to keep>"');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -57,7 +58,7 @@ if (!keep) {
   if (videoDialogOpen) {
     console.error('SET_SOURCES_FAIL: 先关闭视频概览对话框，再在来源面板隔离目标。重新打开后展开该对话框自己的来源选择器核对。');
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
 
   // Position-addressed like the sibling isolate script: two imported copies of one lecture
@@ -117,7 +118,7 @@ if (!keep) {
         console.error('SET_SOURCES_FAIL: dialog ignored ' + stuck + ' consecutive deselect clicks');
         await clearSelection();
         ws.close();
-        process.exit(1);
+        exitNow(1);
       }
     } else {
       stuck = 0;
@@ -132,7 +133,7 @@ if (!keep) {
     console.error('SET_SOURCES_FAIL: no source matches "' + keep + '"');
     await clearSelection();
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
   if (!mine.checked) {
     await clickBox(mine.i, mine.label);
@@ -157,12 +158,12 @@ if (!keep) {
   if (checked.length === 1 && nameOf(checked[0].label).includes(keep)) {
     console.log('SET_OK:', checked[0].label.slice(2));
     ws.close();
-    process.exit(0);
+    exitNow(0);
   }
   console.error('SET_SOURCES_FAIL: ' + checked.length + ' source(s) still selected');
   await clearSelection();
   ws.close();
-  process.exit(1);
+  exitNow(1);
 
   // Best effort: uncheck everything so a half-applied selection never becomes the dialog's
   // default for the next artifact.
@@ -181,4 +182,4 @@ if (!keep) {
       console.error('CLEANUP_FAIL:', error.message);
     }
   }
-})().catch((e) => { console.error('SET_SOURCES_FAIL:', e.message); process.exit(1); });
+})().catch((e) => { console.error('SET_SOURCES_FAIL:', e.message); exitNow(1); });

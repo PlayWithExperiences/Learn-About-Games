@@ -16,6 +16,7 @@
 //   LAG_CDP_PORT=9222 node nblm-export-mindmap.cjs "<card title fragment>" <out.png> [targetWidth] [--match-n=N]
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -30,7 +31,7 @@ const matchN = Math.max(1, Number((process.argv.find((a) => a.startsWith('--matc
 
 if (!cardTitle || !outPng) {
   console.error('usage: node nblm-export-mindmap.cjs "<card title fragment>" <out.png> [targetWidth]');
-  process.exit(2);
+  exitNow(2);
 }
 
 const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
@@ -69,7 +70,7 @@ function makeSend(ws) {
   // ---- 1) open the card in the notebook tab ----
   let list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const pageWs = await connect(page.webSocketDebuggerUrl);
   const pageSend = makeSend(pageWs);
   const pageEval = async (expression) => {
@@ -104,7 +105,7 @@ function makeSend(ws) {
     return 'opened';
   })()`);
   console.log('OPEN:', opened);
-  if (opened !== 'opened') { console.error('MINDMAP_FAIL: ' + opened); process.exit(1); }
+  if (opened !== 'opened') { console.error('MINDMAP_FAIL: ' + opened); exitNow(1); }
 
   // ---- 2) talk to the OOPIF viewer ----
   // Do not grab the first *.scf.usercontent target: right after the card is clicked the
@@ -137,7 +138,7 @@ function makeSend(ws) {
       await new Promise((r) => setTimeout(r, 3000));
     }
     console.error('MINDMAP_FAIL: no mind-map viewer frame appeared; frames seen: ' + JSON.stringify(seen));
-    process.exit(1);
+    exitNow(1);
   };
 
   const oopif = await findViewerTarget();
@@ -161,7 +162,7 @@ function makeSend(ws) {
     return 'clicked';
   })()`);
   console.log('EXPAND:', expanded);
-  if (/no expand button/.test(String(expanded))) { console.error('MINDMAP_FAIL: ' + expanded); process.exit(1); }
+  if (/no expand button/.test(String(expanded))) { console.error('MINDMAP_FAIL: ' + expanded); exitNow(1); }
 
   // ---- 3) verify the expansion, then extract ----
   const verify = await vEval(`(async () => {
@@ -207,7 +208,7 @@ function makeSend(ws) {
       svg: clone.outerHTML
     };
   })()`);
-  if (!verify || verify.err) { console.error('MINDMAP_FAIL: ' + JSON.stringify(verify)); process.exit(1); }
+  if (!verify || verify.err) { console.error('MINDMAP_FAIL: ' + JSON.stringify(verify)); exitNow(1); }
 
   console.log('VERIFY:', JSON.stringify({
     contentNodes: verify.contentNodes,
@@ -219,9 +220,9 @@ function makeSend(ws) {
 
   // contract gate: no collapsed nodes, at least 3 levels below the root
   const depthBelowRoot = verify.columns - 1;
-  if (verify.expandAffordances !== 0) { console.error('MINDMAP_FAIL: ' + verify.expandAffordances + ' node(s) still collapsed'); process.exit(1); }
-  if (depthBelowRoot < 3) { console.error('MINDMAP_FAIL: depth ' + depthBelowRoot + ' below root, need >= 3'); process.exit(1); }
-  if (!verify.renderStable) { console.error('MINDMAP_FAIL: render still changing'); process.exit(1); }
+  if (verify.expandAffordances !== 0) { console.error('MINDMAP_FAIL: ' + verify.expandAffordances + ' node(s) still collapsed'); exitNow(1); }
+  if (depthBelowRoot < 3) { console.error('MINDMAP_FAIL: depth ' + depthBelowRoot + ' below root, need >= 3'); exitNow(1); }
+  if (!verify.renderStable) { console.error('MINDMAP_FAIL: render still changing'); exitNow(1); }
 
   // ---- 4) rasterise ----
   const scale = targetWidth / verify.bbox.w;
@@ -246,7 +247,7 @@ function makeSend(ws) {
   const dims = isPng ? `${buf.readUInt32BE(16)}x${buf.readUInt32BE(20)}` : 'not-png';
   console.log('RENDERED:', outPng, buf.length, 'bytes', dims);
   console.log('DEPTH_BELOW_ROOT:', depthBelowRoot);
-  if (!isPng || buf.length < 50000) { console.error('MINDMAP_FAIL: render looks wrong'); process.exit(1); }
+  if (!isPng || buf.length < 50000) { console.error('MINDMAP_FAIL: render looks wrong'); exitNow(1); }
   console.log('MINDMAP_OK');
-  process.exit(0);
-})().catch((e) => { console.error('MINDMAP_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('MINDMAP_FAIL:', e.message); exitNow(1); });

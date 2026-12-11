@@ -34,6 +34,15 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1240 收集链系统性修复：探针输出截断、阶段误标、清理范围（2026-12-11 · 决策：無涘「系统性修复」｜记录：DSH）
+
+- **根因**：`automation/browser/nblm-studio-list.cjs` 打印卡片 JSON 后立即 `process.exit()`，管道写入未完成即被丢弃；工作本到 744 卡时该 JSON 65,760 字节，超过 64 KiB，管道只收到 65,536 字节截断串而脚本仍以 0 退出。重定向到文件得到完整 65,760 字节，是定位根因的对照。同类写法在 19 个探针里共 118 处。
+- **改动**：新增 `automation/browser/lib/exit.cjs`（`exitNow` 等 `writableLength` 归零再退出），19 个探针的 118 处退出全部改走它；`run-notebooklm-item.py` 让 claim 前的读卡在 `studio-read` 阶段执行、`run()` 对非完整 UTF-8 抛带阶段名的错误、claim 前的对话阻断返回运行级 3；`run-notebooklm-batch.sh` 按 `ITEM_BLOCKED_*` 标记报实际阻塞点；`prune-delivered-notebooklm.py` 把本批次条目目录纳入清理范围（从批次目录的 `*.log` 读 `dir=`，删除证据仍是远端 blob 一致）。
+- **验证**：`scripts/test_notebooklm_automation.py` 14 项、`node --test tests/automation/browser-exit.test.mjs` 4 项全过（后者含大于 64 KiB 的真实管道写入；换回 `process.exit()` 时只剩 65,536 字节且无法解析）。真机同一条管道读取得 66,144 字节、751 卡、JSON 可解析。端到端跑 `run-notebooklm-batch.sh 1`：`youtube-idGHSezExTs` 走完 claim→总结→三资产→导图层级 4 折叠 0→`ready`→（推送首轮断线，只重推交付后远端一致）。
+- 今日合计 claim 4/20：**ready 3（全部远端一致）、failed 1**；视频 3 ready、17 failed；清理 21 份已验证副本 / 191,004,672 字节（回执 `retention-20261211T115645503452.json`、`retention-20261211T123738435055.json`）。
+- 仍未做：16 条视频材料要先把来源导回工作本（会让 751 卡 / 210 来源的本更重，待本人定）；视频注册器把「来源缺失」记成 generation 失败是否加 `skipped` 类目待定；`nblm-capture-deck.cjs` 连续两次返回 1（回退到下载控件成功）未查；`youtube-1ZbqYXyW74s` 与 17 条视频是否重试需授权。
+- 详情：`ProjectInfo/sessions/2026-1211-pipeline-fix.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json`。上一条 0955 记录里的「17 个 claim 未用」「清理 0 项」「读卡截断」由本条更新。
+
 ## 0955 收集端：图文 2+1、视频 3+17；744 卡撑爆前端读取（2026-12-11 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`（候选 2454、返回 20、`remaining_today=20`）。开工前 headed 只读就绪检查通过（面板 true、创建控件 9、卡片 738、对话与演示文稿可用），未消耗 claim。

@@ -12,6 +12,7 @@
 // an artifact; it does reset the source-panel selection to ALL sources.
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-studio-list.cjs [--json] [--reload] [--settle-ms=N]
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const asJson = process.argv.includes('--json');
 const forceReload = process.argv.includes('--reload');
@@ -20,7 +21,7 @@ const settleMs = Number((process.argv.find((a) => a.startsWith('--settle-ms=')) 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -139,5 +140,5 @@ const settleMs = Number((process.argv.find((a) => a.startsWith('--settle-ms=')) 
     for (const a of items) console.log('  -', a);
   }
   ws.close();
-  process.exit(items.length ? 0 : 1);
-})().catch((e) => { console.error('STUDIO_LIST_FAIL:', e.message); process.exit(1); });
+  exitNow(items.length ? 0 : 1);
+})().catch((e) => { console.error('STUDIO_LIST_FAIL:', e.message); exitNow(1); });

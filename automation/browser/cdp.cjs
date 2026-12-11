@@ -9,6 +9,7 @@
 // eval runs read-only JS in the notebook tab and writes the full result to out-file.
 // Stop rules: any Google re-auth/2FA challenge -> stop, never type credentials;
 // never navigate or evaluate outside notebook.google.com without explicit approval.
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 
 async function send(ws, id, method, params = {}) {
@@ -35,7 +36,7 @@ async function send(ws, id, method, params = {}) {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'))
     || list.find((t) => t.type === 'page');
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   console.log('TARGET_URL:', page.url);
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); setTimeout(() => rej(new Error('ws open timeout')), 15000); });
@@ -87,4 +88,4 @@ async function send(ws, id, method, params = {}) {
     console.log('EVAL:', String(out).slice(0, 300));
   }
   ws.close();
-})().catch((e) => { console.error('CDP_FAIL:', e.message); process.exit(1); });
+})().catch((e) => { console.error('CDP_FAIL:', e.message); exitNow(1); });

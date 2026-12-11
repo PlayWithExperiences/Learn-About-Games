@@ -9,19 +9,20 @@
 // which field it wrote to and refuses to submit if it wrote to the search box.
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-add-youtube.cjs <youtube-url> [--timeout-sec 180]
+const { exitNow } = require('./lib/exit.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const url = process.argv[2];
 const timeoutSec = Number((process.argv.find((a) => a.startsWith('--timeout-sec=')) || '').split('=')[1] || 180);
 
 if (!url || !/^https?:\/\//.test(url)) {
   console.error('usage: node nblm-add-youtube.cjs <youtube-url> [--timeout-sec=180]');
-  process.exit(2);
+  exitNow(2);
 }
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -84,7 +85,7 @@ if (!url || !/^https?:\/\//.test(url)) {
     return 'website-tab-open';
   })()`);
   console.log('STEP1:', opened);
-  if (!/website-tab-open/.test(String(opened))) { console.error('ADD_SOURCE_FAIL: ' + opened); process.exit(1); }
+  if (!/website-tab-open/.test(String(opened))) { console.error('ADD_SOURCE_FAIL: ' + opened); exitNow(1); }
 
   // 2) write ONLY into the dialog field that is not the search box
   const wrote = await evaluate(`(() => {
@@ -107,7 +108,7 @@ if (!url || !/^https?:\/\//.test(url)) {
     return {ok:true, tag: field.tagName, ph, value: field.value};
   })()`);
   console.log('STEP2:', JSON.stringify(wrote));
-  if (!wrote || !wrote.ok) { console.error('ADD_SOURCE_FAIL: refused to write into the search box: ' + JSON.stringify(wrote)); process.exit(1); }
+  if (!wrote || !wrote.ok) { console.error('ADD_SOURCE_FAIL: refused to write into the search box: ' + JSON.stringify(wrote)); exitNow(1); }
 
   // 3) submit
   const submitted = await evaluate(`(async () => {
@@ -134,14 +135,14 @@ if (!url || !/^https?:\/\//.test(url)) {
   if (added.length === 1) {
     console.log('ADDED:', added[0]);
     ws.close();
-    process.exit(0);
+    exitNow(0);
   }
   if (added.length > 1) {
     console.error('ADD_SOURCE_FAIL: ambiguous — ' + added.length + ' new sources: ' + JSON.stringify(added));
     ws.close();
-    process.exit(1);
+    exitNow(1);
   }
   console.error('ADD_SOURCE_FAIL: source did not appear within ' + timeoutSec + 's');
   ws.close();
-  process.exit(1);
-})().catch((e) => { console.error('ADD_SOURCE_FAIL:', e.message); process.exit(1); });
+  exitNow(1);
+})().catch((e) => { console.error('ADD_SOURCE_FAIL:', e.message); exitNow(1); });

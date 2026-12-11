@@ -6,6 +6,7 @@
 // Found 2026-09-10 while the mindmap viewer moved to a canvas-app: the toolbar
 // "Expand all nodes" button (aria-label) is the contract-v2 expansion path;
 // the outer card ⋮ menu only has Delete. Do not navigate it outside notebook.
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 
 function send(ws, id, method, params = {}) {
@@ -33,7 +34,7 @@ function send(ws, id, method, params = {}) {
   const outFile = process.argv[3];
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const target = list.find((t) => (t.url || '').includes('scf.usercontent'));
-  if (!target) { console.error('NO_OOPIF_TARGET'); process.exit(1); }
+  if (!target) { console.error('NO_OOPIF_TARGET'); exitNow(1); }
   console.log('OOPIF_URL:', target.url.slice(0, 120));
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((res, rej) => { ws.addEventListener('open', res); ws.addEventListener('error', rej); setTimeout(() => rej(new Error('ws open timeout')), 15000); });
@@ -43,4 +44,4 @@ function send(ws, id, method, params = {}) {
   if (outFile) fs.writeFileSync(outFile, text);
   console.log('OOPIF_EVAL:', text.slice(0, 500));
   ws.close();
-})().catch((e) => { console.error('OOPIF_FAIL:', e.message); process.exit(1); });
+})().catch((e) => { console.error('OOPIF_FAIL:', e.message); exitNow(1); });

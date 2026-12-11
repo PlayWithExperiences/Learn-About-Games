@@ -76,9 +76,18 @@ def stamp() -> str:
     return dt.datetime.now().strftime("%Y%m%d%H%M%S")
 
 
-def run(cmd: list[str], *, timeout: int = 900, check: bool = True) -> subprocess.CompletedProcess:
+def run(cmd: list[str], *, timeout: int = 900, check: bool = True,
+        decode_stage: str | None = None) -> subprocess.CompletedProcess:
     env = {**os.environ, "LAG_CDP_PORT": os.environ.get("LAG_CDP_PORT", "9222")}
-    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+    except UnicodeDecodeError as exc:
+        # A pipe write that lost its tail (2026-12-11) surfaces here first, before any JSON
+        # parsing, so name the stage explicitly: otherwise the caller's stage variable turns
+        # an unreadable channel into a "generation" failure and hides the real cause.
+        raise StageError(
+            f"command output is not complete UTF-8 (likely a truncated pipe write): "
+            f"{' '.join(str(c) for c in cmd)}: {exc}", decode_stage) from exc
     if check and proc.returncode != 0:
         raise StageError(f"command failed ({proc.returncode}): {' '.join(str(c) for c in cmd)}\n{proc.stdout[-1500:]}\n{proc.stderr[-1500:]}")
     return proc
@@ -347,7 +356,8 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
     itself is missing is therefore an unreadable channel, and the pre-generation baseline
     refuses an empty answer outright: an empty baseline makes every older card look new.
     """
-    proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json"], timeout=180, check=False)
+    proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json"], timeout=180,
+               check=False, decode_stage="studio-read")
     payload = studio_payload(proc, what)
     cards = payload["artifacts"]
     detail = json.dumps({k: v for k, v in payload.items() if k != "artifacts"},
@@ -360,7 +370,8 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
         # source read must never pass as "empty", so require rc==0 plus a list here;
         # any other shape keeps the old refusal. Notebooks that already hold sources
         # but show zero cards keep the old refusal too (frozen-panel risk).
-        proc_src = run(["node", str(BROWSER / "nblm-list-sources.cjs")], timeout=180, check=False)
+        proc_src = run(["node", str(BROWSER / "nblm-list-sources.cjs")], timeout=180,
+                       check=False, decode_stage="studio-read")
         try:
             src_payload = json.loads(proc_src.stdout.strip().splitlines()[-1])
             src_ok = proc_src.returncode == 0 and isinstance(src_payload.get("sources"), list)
@@ -376,7 +387,7 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
 def refresh_studio_list(*, settle_ms: int = 12000) -> list[str]:
     """Force a page reload, then return the freshly rendered card list."""
     proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json", "--reload",
-                f"--settle-ms={settle_ms}"], timeout=300, check=False)
+                f"--settle-ms={settle_ms}"], timeout=300, check=False, decode_stage="studio-read")
     payload = studio_payload(proc, "studio card list after reload")
     if not payload.get("reloaded"):
         # The script only reloads on request; if it says otherwise the panel state is not
@@ -944,9 +955,14 @@ def main() -> int:
             # (observed 2026-09-15). Reading strictly also keeps the 2026-09-17 failure
             # honest: an unreadable panel is a run-level channel problem and must stop the
             # item BEFORE a claim, not surface later as "the server made no card".
+            # Read it under its own stage: a channel that cannot be read is an observation
+            # failure, so it must not be written into the ledger as a generation failure
+            # (2026-12-11: the label became deck-availability, then generation after a claim).
+            stage = "studio-read"
             normalised = studio_cards(require_items=True, what="pre-claim studio card list")
             item.note("pre-claim-studio-list", {"cards": len(normalised)})
 
+            stage = "deck-availability"
             probe = run(["node", str(BROWSER / "nblm-deck-available.cjs")], timeout=180, check=False)
             try:
                 avail = json.loads(probe.stdout.strip().splitlines()[-1])
@@ -972,6 +988,7 @@ def main() -> int:
                 raise StageError("chat unavailable before claim: " + str(chat_state.get("reason")), "chat-availability")
 
         # 1) claim (or resume a claim opened by an explicit retry)
+        stage = "claim"
         if args.generation_run_id:
             run_id = args.generation_run_id
             item.claim = {"generation_run_id": run_id}
@@ -1242,6 +1259,17 @@ def main() -> int:
                 "log": item.log, "recorded_at": now(),
             }, ensure_ascii=False, indent=1), encoding="utf-8")
             print("ITEM_BLOCKED_STUDIO", args.resource_id, flush=True)
+            return 3
+        if failing_stage == "chat-availability" and not item.claim.get("generation_run_id"):
+            # The chat probe ran before the claim, so nothing was spent. A chat limit is
+            # account-wide: every remaining item would hit the same wall, so this is a
+            # run-level block, not one more failed resource (2026-12-11 label fix).
+            (item.dir / "report.json").write_text(json.dumps({
+                "resource_id": args.resource_id, "title": title, "topic": topic,
+                "stage": failing_stage, "error": detail[:2000], "claim_consumed": False,
+                "log": item.log, "recorded_at": now(),
+            }, ensure_ascii=False, indent=1), encoding="utf-8")
+            print("ITEM_BLOCKED_CHAT", args.resource_id, flush=True)
             return 3
         run_id = item.claim.get("generation_run_id")
         if run_id:

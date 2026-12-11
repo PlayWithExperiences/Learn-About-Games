@@ -10,6 +10,7 @@
 // Usage: LAG_CDP_PORT=9222 node nblm-export-deck.cjs "<card title fragment>" <out-dir> [--timeout-sec=240] [--match-n=N]
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
@@ -21,14 +22,14 @@ const matchN = Math.max(1, Number((process.argv.find((a) => a.startsWith('--matc
 
 if (!cardTitle || !outDir) {
   console.error('usage: node nblm-export-deck.cjs "<card title fragment>" <out-dir> [--timeout-sec=240]');
-  process.exit(2);
+  exitNow(2);
 }
 fs.mkdirSync(outDir, { recursive: true });
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -103,7 +104,7 @@ fs.mkdirSync(outDir, { recursive: true });
     return 'opened';
   })()`);
   console.log('OPEN:', opened);
-  if (opened !== 'opened') { console.error('DECK_FAIL: ' + opened); process.exit(1); }
+  if (opened !== 'opened') { console.error('DECK_FAIL: ' + opened); exitNow(1); }
 
   const before = fs.readdirSync(outDir);
 
@@ -121,7 +122,7 @@ fs.mkdirSync(outDir, { recursive: true });
     return 'clicked';
   })()`);
   console.log('MENU:', clicked);
-  if (clicked !== 'clicked') { console.error('DECK_FAIL: ' + clicked); process.exit(1); }
+  if (clicked !== 'clicked') { console.error('DECK_FAIL: ' + clicked); exitNow(1); }
 
   const deadline = Date.now() + timeoutSec * 1000;
   let finalFile = null;
@@ -144,17 +145,17 @@ fs.mkdirSync(outDir, { recursive: true });
       const size2 = fs.existsSync(path.join(outDir, partial)) ? fs.statSync(path.join(outDir, partial)).size : -1;
       if (size2 === size) {
         console.error('DECK_FAIL: download stalled at ' + size + ' B (' + partial + ') — restart the browser (launch.cjs) and retry once, do not spam clicks');
-        process.exit(1);
+        exitNow(1);
       }
     }
   }
 
-  if (!finalFile) { console.error('DECK_FAIL: no completed pptx within ' + timeoutSec + 's ' + JSON.stringify(stallReport)); process.exit(1); }
+  if (!finalFile) { console.error('DECK_FAIL: no completed pptx within ' + timeoutSec + 's ' + JSON.stringify(stallReport)); exitNow(1); }
 
   const buf = fs.readFileSync(finalFile);
   const isZip = buf.slice(0, 4).equals(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
   console.log('FILE:', finalFile, buf.length, 'bytes | zip:', isZip);
-  if (!isZip || buf.length < 100000) { console.error('DECK_FAIL: not a valid pptx'); process.exit(1); }
+  if (!isZip || buf.length < 100000) { console.error('DECK_FAIL: not a valid pptx'); exitNow(1); }
   console.log('DECK_OK');
-  process.exit(0);
-})().catch((e) => { console.error('DECK_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('DECK_FAIL:', e.message); exitNow(1); });

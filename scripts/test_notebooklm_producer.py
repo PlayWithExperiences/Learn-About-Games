@@ -1,3 +1,10 @@
+"""Producer unit tests.
+
+The module under test uses PEP 604 annotations in test helpers; this import keeps the
+suite runnable on the system python3 (3.9) as well as on newer interpreters.
+"""
+from __future__ import annotations
+
 import json
 import tempfile
 import unittest

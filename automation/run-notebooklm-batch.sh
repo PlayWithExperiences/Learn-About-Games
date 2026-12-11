@@ -157,7 +157,17 @@ while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
   echo "=== ITEM $rid finished rc=$rc ($(date '+%H:%M:%S'))"
 
   if [[ "$rc" == "3" ]]; then
-    echo "BATCH_STOP deck_unavailable (no claim consumed)"
+    # rc=3 means the item stopped before spending a claim on a run-level block. Name the
+    # block from the runner's own marker: on 2026-12-11 an unreadable Studio panel was
+    # reported as "deck_unavailable", which sent the next investigation after the wrong
+    # subsystem.
+    block=$(grep -oE 'ITEM_BLOCKED_[A-Z]+' "$log" 2>/dev/null | tail -1)
+    case "$block" in
+      ITEM_BLOCKED_DECK) echo "BATCH_STOP deck_unavailable (no claim consumed)" ;;
+      ITEM_BLOCKED_STUDIO) echo "BATCH_STOP studio_unavailable (no claim consumed)" ;;
+      ITEM_BLOCKED_CHAT) echo "BATCH_STOP chat_unavailable (no claim consumed)" ;;
+      *) echo "BATCH_STOP blocked_before_claim marker=${block:-none} (no claim consumed)" ;;
+    esac
     break
   fi
 

@@ -10,6 +10,7 @@
 // Usage:
 //   LAG_CDP_PORT=9222 node nblm-extract-answer.cjs <out-file> [--min-count=N] [--timeout-sec=420]
 //     --min-count=N  wait until at least N answers exist (use the count read before asking)
+const { exitNow } = require('./lib/exit.cjs');
 const fs = require('fs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const outFile = process.argv[2];
@@ -22,7 +23,7 @@ const timeoutSec = arg('timeout-sec', 420);
 
 if (!outFile) {
   console.error('usage: node nblm-extract-answer.cjs <out-file> [--min-count=N] [--timeout-sec=420]');
-  process.exit(2);
+  exitNow(2);
 }
 
 const ANSWER_EXPR = `(() => {
@@ -34,7 +35,7 @@ const ANSWER_EXPR = `(() => {
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
   const page = list.find((t) => t.type === 'page' && t.url.includes('notebook.google.com'));
-  if (!page) { console.error('NO_PAGE_TARGET'); process.exit(1); }
+  if (!page) { console.error('NO_PAGE_TARGET'); exitNow(1); }
   const ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((res, rej) => {
     ws.addEventListener('open', res);
@@ -84,7 +85,7 @@ const ANSWER_EXPR = `(() => {
     last = now;
   }
   console.log('ANSWERS:', last.n, '| newest length:', last.last, '| required:', minCount);
-  if (last.n < minCount) { console.error('EXTRACT_FAIL: expected at least ' + minCount + ' answer(s), saw ' + last.n); process.exit(1); }
+  if (last.n < minCount) { console.error('EXTRACT_FAIL: expected at least ' + minCount + ' answer(s), saw ' + last.n); exitNow(1); }
 
   const text = await evaluate(`(() => {
     const els = ${ANSWER_EXPR};
@@ -102,12 +103,12 @@ const ANSWER_EXPR = `(() => {
     return out;
   })()`);
 
-  if (!text || text.length < 800) { console.error('EXTRACT_FAIL: empty or too short'); process.exit(1); }
+  if (!text || text.length < 800) { console.error('EXTRACT_FAIL: empty or too short'); exitNow(1); }
   fs.writeFileSync(outFile, text);
   console.log('WROTE:', outFile, text.length, 'chars');
   console.log('SECTIONS:', JSON.stringify(['核心问题','案例与迭代','设计取舍','玩家影响','可迁移方法'].filter(s => text.includes(s))));
   console.log('HAS_BOUNDARY:', /来源边界/.test(text));
   console.log('HEAD:', text.slice(0, 60).replace(/\n/g, ' '));
   ws.close();
-  process.exit(0);
-})().catch((e) => { console.error('EXTRACT_FAIL:', e.message); process.exit(1); });
+  exitNow(0);
+})().catch((e) => { console.error('EXTRACT_FAIL:', e.message); exitNow(1); });

@@ -27,6 +27,8 @@ MENTOR_ORIGINS = {
 ARTIFACTS = ("infographic", "mind_map", "slide_deck")
 MEDIA_SUFFIXES = {".png", ".jpg", ".jpeg", ".webp", ".pptx", ".pdf"}
 OID = re.compile(r"[0-9a-f]{40}")
+# Item directories the runner creates next to a batch: runs/<stamp>-item-<video_id>.
+ITEM_DIR = re.compile(r"\d{4}-\d{2}-\d{2}T\d{6}-item-.+")
 
 
 def command(*args, timeout=30):
@@ -114,6 +116,44 @@ def walk_files(directory):
             file = Path(root) / name
             if not file.is_symlink():
                 yield file
+
+
+def batch_item_dirs(batch):
+    """Item directories that belong to this batch, read from its driver log.
+
+    The item runner writes each item directory next to the batch directory
+    (runs/<stamp>-item-<video_id>), not inside it, so walking the batch alone never saw the
+    six uploaded media copies of 2026-12-11 and the run reported "0 items" while the files
+    were still on disk. Only paths the runner itself recorded, under this batch's own runs
+    parent, and only "-item-" directories are accepted; the deletion proof below is
+    unchanged, so an unexpected path can only add a file that still has to match a remote
+    blob before it is removed.
+    """
+    # Every driver log in the batch directory counts: a repair or verification run writes its
+    # own log next to batch-driver.log, and its item directories are just as much this batch's.
+    logs = sorted(batch.glob("*.log"))
+    if not logs:
+        return []
+    # Compare resolved paths on both sides: macOS resolves /tmp to /private/tmp, so an
+    # unresolved batch parent would never equal a resolved item parent.
+    parent = batch.parent.resolve()
+    found = set()
+    lines = []
+    for log in logs:
+        lines.extend(log.read_text(encoding="utf-8", errors="replace").splitlines())
+    for line in lines:
+        for match in re.finditer(r"\bdir=(\S.*?)\s*$", line):
+            candidate = Path(match.group(1)).expanduser()
+            try:
+                resolved = candidate.resolve(strict=True)
+            except OSError:
+                continue
+            if not resolved.is_dir() or candidate.is_symlink():
+                continue
+            if resolved.parent != parent or not ITEM_DIR.match(resolved.name):
+                continue
+            found.add(resolved)
+    return sorted(found)
 
 
 def same_file(info, checked):
@@ -248,10 +288,15 @@ def main():
     plan = []
     for batch in batches:
         if records:
-            for file, info, blob, url in duplicate_media(batch, records, revision, blobs, historical=not args.batch_dir):
-                plan.append((file, info, {"kind": "artifact", "path": str(file.relative_to(runs)),
-                                          "blob": blob, "url": url, "allocated_bytes": info.st_blocks * 512,
-                                          "status": "verified"}))
+            # The batch directory holds the report and logs; the media copies live in the
+            # item directories the driver recorded next to it, so both scopes are walked.
+            scopes = [batch, *batch_item_dirs(batch)] if args.batch_dir else [batch]
+            historical = not args.batch_dir
+            for scope in scopes:
+                for file, info, blob, url in duplicate_media(scope, records, revision, blobs, historical=historical):
+                    plan.append((file, info, {"kind": "artifact", "path": str(file.relative_to(runs)),
+                                              "blob": blob, "url": url, "allocated_bytes": info.st_blocks * 512,
+                                              "status": "verified"}))
         clone = batch / "publisher-clone"
         if clone.is_dir() and closed_batch(batch) and safe_clone(clone, mentor, remote):
             plan.append((clone, clone.lstat(), {"kind": "publisher-clone", "path": str(clone.relative_to(runs)),
