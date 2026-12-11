@@ -34,6 +34,19 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 0955 收集端：图文 2+1、视频 3+17；744 卡撑爆前端读取（2026-12-11 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`（候选 2454、返回 20、`remaining_today=20`）。开工前 headed 只读就绪检查通过（面板 true、创建控件 9、卡片 738、对话与演示文稿可用），未消耗 claim。
+- **只跑完 3 条就停**：ready 2、failed 1，剩 17 个 claim 没用；停止原因是共享探针输出被截断，不是候选耗尽。
+- 2 份 ready 的三项资产齐全，思维导图都有查看器「全部展开」证据（层级 3、折叠 0）；两份都推到 AI-Life-Mentor `origin/main`，本地与远端 blob 一致。第 1 份的推送首轮失败，只补推了这一步（3 次尝试后成功），没有重新调用 NotebookLM。
+- `youtube-1ZbqYXyW74s` 记 `generation` 失败：三项资产其实已在 Studio 生成（截图中可见），但读不到卡片列表，所以不能当作本条结果导出。
+- **阻塞根因**：`automation/browser/nblm-studio-list.cjs` 打印卡片 JSON 后立即 `process.exit()`；卡片涨到 744 条、输出 65,760 字节后超过 64 KiB 管道缓冲，管道读到的仍是 65,536 字节的截断串，脚本却以 0 退出，Python 侧报 `'utf-8' codec can't decode bytes in position 65534-65535`。同一条命令重定向到文件时是完整的 65,760 字节、JSON 可解析（已实测）。
+- 未改共享管线：按 AUTOMATION-RULES §5，改管线要本人明确批准；本轮停在阻塞点并留证。
+- 视频阶段：3 ready（64.3–78.6 s）、17 failed。其中 16 条是工作本里没有同名来源，1 条 25 分钟未出卡。Learn API 回读 3 条全部 `ready` 且有 `stream_url`。开工前界面用量 6%（重置 8:38 AM）、每周 0%（Dec 18 7:38 AM）。
+- 清理：`prune-delivered-notebooklm.py --apply` 0 项、无 issues；本轮 6 份图床上传副本仍在 `runs/` 的条目目录里——工具只扫描传入的批次目录本身，这是既有口径，不等于远端核对失败。
+- 待本人定：是否批准修 `nblm-studio-list.cjs` 的输出 flush（一行改动）；本轮 1 条失败资源、17 条失败视频是否重试；16 条来源缺失的视频材料要不要把来源导回工作本。
+- 详情：`ProjectInfo/sessions/2026-1211-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json`；清理回执 `retention-20261211T095549931383.json`。
+
 ## 1830 收集端：图文 17+3、视频 18（2026-12-10 · 决策：無涘长期授权｜记录：DSH）
 
 - claim 20/20：**ready 17、failed 3**；17 份都推到 AI-Life-Mentor `origin/main` 且本地/远端 blob 逐条一致；17 份思维导图都有「全部展开」层级 3、折叠 0 的证据。
