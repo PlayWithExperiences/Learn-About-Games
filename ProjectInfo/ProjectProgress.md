@@ -41,7 +41,7 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 - **验证**：`scripts/test_notebooklm_automation.py` 14 项、`node --test tests/automation/browser-exit.test.mjs` 4 项全过（后者含大于 64 KiB 的真实管道写入；换回 `process.exit()` 时只剩 65,536 字节且无法解析）。真机同一条管道读取得 66,144 字节、751 卡、JSON 可解析。端到端跑 `run-notebooklm-batch.sh 1`：`youtube-idGHSezExTs` 走完 claim→总结→三资产→导图层级 4 折叠 0→`ready`→（推送首轮断线，只重推交付后远端一致）。
 - 今日合计 claim 4/20：**ready 3（全部远端一致）、failed 1**；视频 3 ready、17 failed；清理 21 份已验证副本 / 191,004,672 字节（回执 `retention-20261211T115645503452.json`、`retention-20261211T123738435055.json`）。
 - 仍未做：16 条视频材料要先把来源导回工作本（会让 751 卡 / 210 来源的本更重，待本人定）；视频注册器把「来源缺失」记成 generation 失败是否加 `skipped` 类目待定；`nblm-capture-deck.cjs` 连续两次返回 1（回退到下载控件成功）未查；`youtube-1ZbqYXyW74s` 与 17 条视频是否重试需授权。
-- 详情：`ProjectInfo/sessions/2026-1211-pipeline-fix.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json`。上一条 0955 记录里的「17 个 claim 未用」「清理 0 项」「读卡截断」由本条更新。
+- 详情：`ProjectInfo/sessions/2026-1211-pipeline-fix.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json`。上一条 0955 记录里的「17 个 claim 未用」「清理 0 项」「读卡截断」由本条更新。 修复提交 `501e751` 已推 `origin/main`，部署 run 48715343360 **success**（Pages sha 与提交一致），线上首页与 `/resources/` 均 HTTP 200。
 
 ## 0955 收集端：图文 2+1、视频 3+17；744 卡撑爆前端读取（2026-12-11 · 决策：無涘长期授权｜记录：DSH）
 

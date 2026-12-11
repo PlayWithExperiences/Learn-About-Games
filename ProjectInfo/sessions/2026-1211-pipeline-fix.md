@@ -44,3 +44,9 @@
 3. `nblm-capture-deck.cjs`（页面资产取回 PPTX）今天两次返回 1，都回退到「更多 → 下载」成功；未查根因，未改。
 4. `youtube-1ZbqYXyW74s`（职业倦怠）停在 `generation` 失败，实际三项资产已在工作本里，是否重试需本人授权。
 5. 17 条视频失败是否重做，需本人授权。
+
+## 推送与部署
+
+- 修复提交 `501e751`（只含本轮自动化代码、测试与本场记录），已推 `origin/main`。
+- 部署工作流 run 48715343360 **success**（build 与 deploy 都成功），Pages 部署 sha `501e751` 与提交一致；线上首页 HTTP 200，`/resources/` HTTP 200 且返回真实目录内容（页面约 13.8 MB，本次抽样在 120 秒上限内只收到 5–6 MB，属传输速率问题，不是内容或状态错误）。
+- 同一轮汇总报告里也记了这次修复：`~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261211T0740-scheduled/batch-report.json` 的 `pipeline_fix` 段。
