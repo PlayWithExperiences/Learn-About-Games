@@ -34,6 +34,17 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1805 收集端：图文 15+5、视频 16+4；代理隧道四次中断（2026-12-12 · 决策：無涘长期授权｜记录：DSH）
+
+- claim 20/20 用尽：**ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 与本地 sha256 一致；15 份思维导图都有查看器「全部展开」层级 3、折叠 0 的证据。独立合同复核 15/15 无问题。
+- 视频：**16 条 ready**（60.2–72.4 s，4.5–9.8 MB，Learn API 回读有 `stream_url`）、4 条 `source_not_in_notebook` 失败（工作本 231 来源）；无配额提示。界面用量百分比未读到（无既有探针），已在报告写明。
+- **本轮主要障碍是代理隧道间歇中断，不是 NotebookLM 本身**：系统代理 `127.0.0.1:7897` 仍在监听，但上游隧道在 08:16–08:22、09:40–09:54、12:22–12:23、13:47–13:53 四段返回 `000`，Chrome 落到 `chrome-error://chromewebdata/`（`ERR_CONNECTION_CLOSED`）；同期直连 GitHub 200。每次停批（`studio_unavailable`，不耗 claim）后等隧道恢复、重开 headed 浏览器核三探针再续跑，共五个分段跑完。未重启代理服务、未新建代理。
+- 5 条失败里 4 条是隧道在导出中途断开造成的假失败（演示文稿卡已生成、`nblm-export-deck.cjs` 报 `card not found`）：`PK2IYgAsF5o`、`OALHn6W234Y`、`ijLaIZ2acSo`、`ajNSrTprWsg`；另 1 条 `frjgjp__4hk` 是 `isolate-source`。按技能未自动重试。
+- 4 份 ready 的推送步骤首轮失败（HTTP2 framing / Recv failure / SSL timeout），只重跑交付步骤、未重新调用 NotebookLM：`0JhyaJP2gSA`、`ZKqu2y8PulE`、`fATEHq4Zv_Y`、`VhTFrp6pfJ0`。
+- 清理 105 份已验证副本 / 964,468,736 字节（回执 `retention-20261212T175154388833.json`），0 issues。
+- 待本人定：5 条 failed 是否重试；4 条来源缺失的视频材料是否把来源导回工作本；代理隧道反复中断是否在代理侧排查。
+- 详情：`ProjectInfo/sessions/2026-1212-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261212T0740-scheduled/batch-report.json`。
+
 ## 1240 收集链系统性修复：探针输出截断、阶段误标、清理范围（2026-12-11 · 决策：無涘「系统性修复」｜记录：DSH）
 
 - **根因**：`automation/browser/nblm-studio-list.cjs` 打印卡片 JSON 后立即 `process.exit()`，管道写入未完成即被丢弃；工作本到 744 卡时该 JSON 65,760 字节，超过 64 KiB，管道只收到 65,536 字节截断串而脚本仍以 0 退出。重定向到文件得到完整 65,760 字节，是定位根因的对照。同类写法在 19 个探针里共 118 处。
