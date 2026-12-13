@@ -1,6 +1,7 @@
 ---
 import ResourceTable from './ResourceTable.astro';
 import type { Catalog } from '../lib/catalog/validate';
+import { studyMaterials } from '../lib/study-materials';
 import { sitePath } from '../lib/site-path';
 
 interface Props {
@@ -34,7 +35,7 @@ const chineseVersionResourceCount = resources.filter((resource) =>
     <h1 id="resource-list-title">{title}</h1>
     <p class="lede">{lede}</p>
     <p class="resource-language-note">
-      当前目录以英文资料为主；{chineseVersionResourceCount} / {resources.length} 个 Work Item 提供中文可消费版本。
+      {resources.length} 条资源中，{chineseVersionResourceCount} 条提供中文版本。中文学习资料单独统计。
     </p>
   </header>
 
@@ -43,6 +44,14 @@ const chineseVersionResourceCount = resources.filter((resource) =>
     <a href={sitePath('resources/paths/game-feel/')}>学习路径</a>
     <a href={sitePath('resources/sources/')}>来源</a>
   </nav>
+
+  <div class="study-filter">
+    <label>
+      <input type="checkbox" data-study-only disabled />
+      只看有中文学习资料的资源（{studyMaterials.size}）
+    </label>
+    <span>信息图、思维导图和幻灯片由 NotebookLM 辅助生成，请以原视频为准。</span>
+  </div>
 
   <nav class="resource-topic-index" aria-labelledby="resource-topic-index-title">
     <div>
@@ -72,9 +81,11 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 
 <script>
   const controls = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-resource-filter]'));
+  const studyOnly = document.querySelector<HTMLInputElement>('[data-study-only]');
   const searchInput = document.querySelector<HTMLInputElement>('[data-resource-search]');
   const workItems = Array.from(document.querySelectorAll<HTMLElement>('[data-result-kind="work-item"]'));
   const groups = Array.from(document.querySelectorAll<HTMLDetailsElement>('[data-resource-group]'));
+  const topicLinks = document.querySelectorAll<HTMLAnchorElement>('[data-resource-topic-control]');
   const tableControls = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-resource-table-control]'));
   const resultCount = document.querySelector<HTMLElement>('#resource-result-count');
   const emptyState = document.querySelector<HTMLElement>('.resource-empty-state');
@@ -99,7 +110,8 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 
   function workItemMatches(item: HTMLElement, values: Record<string, string>) {
     return (
-      (!values.search || normalizeSearchText(item.dataset.searchText ?? '').includes(normalizeSearchText(values.search)))
+      (!studyOnly?.checked || item.hasAttribute('data-study-materials'))
+      && (!values.search || normalizeSearchText(item.dataset.searchText ?? '').includes(normalizeSearchText(values.search)))
       &&
       (values.resourceTopic === 'all' || hasListValue(item.dataset.resourceTopics, values.resourceTopic))
       && (values.knowledgeTopic === 'all' || hasListValue(item.dataset.knowledgeTopics, values.knowledgeTopic))
@@ -122,18 +134,22 @@ const chineseVersionResourceCount = resources.filter((resource) =>
     if (!resultCount) return;
 
     const values = valuesFromControls();
+    for (const link of topicLinks) {
+      const destination = new URL(link.href);
+      if (studyOnly?.checked) destination.searchParams.set('materials', '1');
+      else destination.searchParams.delete('materials');
+      link.href = destination.href;
+    }
     const visibleWorkItems = workItems.filter((item) => {
       const visible = workItemMatches(item, values);
       item.hidden = !visible;
       return visible;
     });
-    const filtersActive = Object.entries(values).some(([key, value]) =>
+    const filtersActive = studyOnly?.checked || Object.entries(values).some(([key, value]) =>
       key === 'search' ? value.length > 0 : value !== 'all',
     );
     for (const group of groups) {
-      const matchingCount = workItems.filter((item) =>
-        item.closest<HTMLElement>('[data-resource-group]') === group && !item.hidden,
-      ).length;
+      const matchingCount = group.querySelectorAll('[data-result-kind="work-item"]:not([hidden])').length;
       const count = group.querySelector<HTMLElement>('[data-resource-group-matching-count]');
       if (count) count.textContent = `${matchingCount} 条 Work Item`;
       group.hidden = filtersActive && matchingCount === 0;
@@ -146,6 +162,7 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 
   function syncControlsFromUrl() {
     const params = new URLSearchParams(window.location.search);
+    if (studyOnly) studyOnly.checked = params.get('materials') === '1';
     if (searchInput) searchInput.value = params.get('q') ?? '';
     for (const control of controls) {
       const paramName = queryParamByFilter[control.name as keyof typeof queryParamByFilter];
@@ -158,6 +175,8 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 
   function writeUrlFromControls() {
     const url = new URL(window.location.href);
+    if (studyOnly?.checked) url.searchParams.set('materials', '1');
+    else url.searchParams.delete('materials');
     const search = searchInput?.value.trim() ?? '';
     if (search) url.searchParams.set('q', search);
     else url.searchParams.delete('q');
@@ -176,6 +195,14 @@ const chineseVersionResourceCount = resources.filter((resource) =>
   for (const control of controls) {
     control.disabled = false;
     control.addEventListener('change', () => {
+      writeUrlFromControls();
+      updateResults();
+    });
+  }
+
+  if (studyOnly) {
+    studyOnly.disabled = false;
+    studyOnly.addEventListener('change', () => {
       writeUrlFromControls();
       updateResults();
     });

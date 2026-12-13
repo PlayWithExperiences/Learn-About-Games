@@ -4,6 +4,8 @@
 
 ## Current｜公开分享与持续修订
 
+- 2026-12-14 · 通过[中文学习资料筛选](https://playwithexperiences.github.io/Learn-About-Games/resources/?materials=1)找到有辅助材料的视频。后续按视频身份增补相同类型的公开资料。原片、字幕与辅助材料分别标明。
+
 - 2026-10-14：Learn About Games 专注游戏变迁、设计知识与学习资源；院校、学位申请、研究组织和机构图谱由 Game Program Atlas 承载。两站通过明确链接互通，不在本项目重复展示研究目录。
 
 - 2026-09-10 用户决定恢复仓库公开与网站分享，前置同步 EGDS v0.3。发布通过 GitHub Pages workflow 验证；具体运行回执见 Changelog 与 GitHub Actions。

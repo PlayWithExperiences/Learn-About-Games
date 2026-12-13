@@ -56,7 +56,7 @@ test('server renders each Work Item once in closed topic subtables and links to 
 
   await page.goto('./resources/');
   await expect(page.getByText(
-    `当前目录以英文资料为主；${chineseVersionResourceCount} / ${resources.length} 个 Work Item 提供中文可消费版本。`,
+    `${resources.length} 条资源中，${chineseVersionResourceCount} 条提供中文版本。中文学习资料单独统计。`,
     { exact: true },
   )).toBeVisible();
   await expect(page.locator('[data-resource-group]')).toHaveCount(resourceTopics.length);

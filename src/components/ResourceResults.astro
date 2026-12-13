@@ -11,6 +11,7 @@ import {
   formatSourceKind,
   formatVersionRelation,
 } from '../lib/resource-display';
+import { studyMaterials } from '../lib/study-materials';
 import { sitePath } from '../lib/site-path';
 
 interface Props {
@@ -74,6 +75,7 @@ const workCountBySource = new Map(
 
   <div class="work-item-result-list">
     {resources.map((resource) => {
+      const study = studyMaterials.get(resource.id);
       const source = sources.find(({ id }) => id === resource.sourceId);
       const relevanceDisplay = getResourceRelevanceDisplay(
         resource.summary['zh-CN'],
@@ -100,6 +102,7 @@ const workCountBySource = new Map(
           class="work-item-result"
           data-result-kind="work-item"
           data-result-id={resource.id}
+          data-study-materials={study ? 'true' : undefined}
           data-source-id={resource.sourceId}
           data-resource-topics={resource.resourceTopicIds.join(' ')}
           data-knowledge-topics={resource.knowledgeTopicIds.join(' ')}
@@ -113,6 +116,20 @@ const workCountBySource = new Map(
           <div class="work-item-result__main" data-work-row-main>
             <h3>{resource.title['zh-CN']}</h3>
             {source && <p>Source：<a href={sitePath(`sources/${source.id}/`)}>{source.name['zh-CN']}</a></p>}
+            {study && (
+              <div class="study-links">
+                <details class="study-guide">
+                  <summary>中文导读</summary>
+                  <div>
+                    <p>{resource.summary['zh-CN']}</p>
+                    <small>导读来自本站资源目录。图表与幻灯片由 NotebookLM 辅助生成，请对照原视频核实。</small>
+                  </div>
+                </details>
+                {study.files.map((file) => (
+                  <a data-study-file href={file.href} target="_blank" rel="noopener noreferrer">{file.label}</a>
+                ))}
+              </div>
+            )}
           </div>
           <dl class="work-item-result__facts" data-work-row-facts>
             <div><dt>媒介</dt><dd>{formatMediaType(resource.mediaType)}</dd></div>
@@ -121,6 +138,9 @@ const workCountBySource = new Map(
           </dl>
           <div class="work-item-result__access" data-work-row-access>
             <a class="work-item-result__canonical" href={resource.canonicalUrl}>打开资源原页</a>
+            {study && study.video !== resource.canonicalUrl && (
+              <a class="work-item-result__canonical" href={study.video} rel="noreferrer">观看原视频</a>
+            )}
             <span>{accessModels.map(formatAccessModel).join('、')}</span>
           </div>
           <details class="work-item-result__more">
