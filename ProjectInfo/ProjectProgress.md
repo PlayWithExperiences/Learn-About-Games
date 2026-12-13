@@ -34,6 +34,20 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1558 收集端：图文 15+5、视频 11+13；浏览器 TTL 关窗与视频对话框前置状态（2026-12-13 · 决策：無涘长期授权｜记录：DSH）
+
+- claim 20/20 用尽：**ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 与本地 sha256 一致（15/15），合同复核 15/15 无问题（思维导图查看器「全部展开」深度 ≥3、折叠 0）。
+- 视频：**11 条 ready**（62.1–73.4 s，4.7–13.1 MB，Learn API 回读 `ready`）、9 条 `source_not_in_notebook`（工作本 251 来源 / 881 卡）；无配额提示。
+- **两个运行级根因**（都不是代理中断；当时经 7897 访问 github 与 notebooklm 均 200）：
+  - 10:46 浏览器被**自身 1 小时 TTL** 关闭（驱动 `restart_browser` 未传 `LAG_BROWSER_TTL_SECONDS`，`launch.cjs` 默认 3600 s）→ 第 10 条 `isolate-source` 失败、第 11 条 `fetch failed`，驱动按 `studio_unavailable` 停批（未耗 claim）。重开 headed 浏览器并传 `LAG_BROWSER_TTL_SECONDS=43200` 后第二段 10 条走完。
+  - 视频阶段首启每个候选 `dialog failed: no video-overview button`：Studio 面板停在某个产物查看器里，`nblm-studio-list --reload` 后按钮恢复；重启后 20 次迭代 11 ready、0 对话框失败。
+- 交付：本 shell 无代理变量时 `git` 直连 github 会超时，交付步骤间或失败 5 次；交付脚本每次会把 inbox 未交付 ready 一并推送，后续成功即补齐，最后一份用**单条命令级** `http(s)_proxy` 重跑交付完成，未改共享 git 配置、未重新调用 NotebookLM。
+- 失败归类：图文 5 条＝3 条 Marvel/Spider-Man 服务器端信息图/演示文稿失败（`6t_RPLbRlHY`、`OEaGEaCUq3g`、`r_rJJyIPrmM`）＋1 条摘要抽取 `EXTRACT_FAIL`（`cDOAueN6mIc`）＋1 条浏览器 TTL 导致的隔离来源失败（`i2su2NAjm9o`）；视频 4 条对话框缺陷失败（`Dm24XyRPMwg`、`OBusUGlnmWI`、`QIy6azKY3x0`、`oXZTz3oR30A`）。
+- **未修缺陷（本轮不改共享管线）**：`classify_cards` 以「失败行键是否在基线出现过」判定新失败，工作本里同名错误卡已有重复，导致新失败被吞、空等 2700 s；视频阶段提交前没有「确保 Studio 处于列表态」的前置检查。
+- 清理 105 份已验证副本 / 930,267,136 字节（回执 `retention-20261213T155919866045.json`），0 issues。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站。
+- 待本人定：5 条图文失败与 4 条视频记录是否授权重跑/重置；工作本 881 卡是否轮换或拆分。
+- 详情：`ProjectInfo/sessions/2026-1213-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261213T0740-scheduled/batch-report.json`。
+
 ## 1805 收集端：图文 15+5、视频 16+4；代理隧道四次中断（2026-12-12 · 决策：無涘长期授权｜记录：DSH）
 
 - claim 20/20 用尽：**ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 与本地 sha256 一致；15 份思维导图都有查看器「全部展开」层级 3、折叠 0 的证据。独立合同复核 15/15 无问题。
