@@ -34,6 +34,17 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1345 收集端：图文 11+9、视频阶段无候选；Studio 面板三次停止与本地代理交付（2026-12-14 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用、指纹与目录一致），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 11、failed 9**；11 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（11/11），合同复核 11/11 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料且已有视频记录；`PWE-Harness` 于 2026-12-14 00:15 的 `ce72f8a` 去掉「按最近入库补选」兜底，私人视频只认计划点选。按技能不改用入库顺序填配额，未领取、未生成。
+- **运行级问题＝Studio 面板不渲染**（`panel=false`、`createButtons=0`，reload 无效），三次都发生在连续生成若干条之后，重开浏览器才恢复；驱动把它当 `studio_unavailable` 停在 claim 之前，未耗 claim。三个分段 07:46–09:36 / 09:55–10:33 / 10:35–13:44，第三段由运行级监督脚本按「面板不渲染即重开浏览器」补完，止于 `daily_limit_reached`。账目闭合，无 `generating` 孤儿。另记录一处自伤：09:50 停后台任务时进程组连带关掉 Chrome（该刻无在跑条目，未丢 claim），09:53 重开。
+- 失败归类 9 条：`export` ×3（导图 viewer 帧缺失、演示文稿导出超时/失败，产物卡均已生成）、`isolate-source` ×4（多在重开浏览器后的首条）、`summary` ×1（抽取回答条数不足）、`generation` ×1（信息图 2700 s 未出卡，同期面板 0 卡）。按技能保留 failed、未自动重试，产物仍留在工作本。
+- **网络**：直连 `github.com:443` 间歇超时（75 s 连接失败、`SSL_ERROR_SYSCALL`），经 `127.0.0.1:7897` 立即成功。为让仍在跑的进程完成交付，在 **AI-Life-Mentor 仓库本地** 设 `http(s).proxy`（`.git/config`，不进提交、不改全局）；第 1 条推送因此失败一次，其后交付全部一次成功。`prune` 首跑因同样直连超时拒绝删除，加 `http(s)_proxy` 重跑完成。
+- 清理 77 份已验证副本 / 666,955,776 字节（回执 `retention-20261214T135642660988.json`），0 issues。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站。
+- 待本人定：9 条失败是否授权重跑；AI-Life-Mentor 仓库本地代理配置是否保留；工作本 934 卡是否轮换或拆分。建议把「面板 0 卡」在驱动里改判为浏览器级重启信号。
+- 详情：`ProjectInfo/sessions/2026-1214-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261214T0740-scheduled/batch-report.json`。
+
 ## 1558 收集端：图文 15+5、视频 11+13；浏览器 TTL 关窗与视频对话框前置状态（2026-12-13 · 决策：無涘长期授权｜记录：DSH）
 
 - claim 20/20 用尽：**ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 与本地 sha256 一致（15/15），合同复核 15/15 无问题（思维导图查看器「全部展开」深度 ≥3、折叠 0）。
