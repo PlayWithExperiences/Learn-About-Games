@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1549 收集端：图文 12+8、视频阶段无候选；代理隧道中断约 50 分钟（2026-12-15 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 12、failed 8**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（12/12），合同复核 12/12 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料且已有视频记录；按技能不改用入库顺序填配额，未领取、未生成。
+- **运行级中断**：~11:50–12:41 代理隧道中断（Clash 内核在、7897 在监听，但节点延迟全部 504 Timeout；经代理与直连 github 均失败，Chrome 落 `chrome-error`）；监督脚本等到 12:26:14 有界停止，12:41:37 隧道恢复后自动续跑，未丢 claim。11:51:38 与 13:00:39 两次 Studio 面板不渲染均挡在 claim 前（重开浏览器后补做成功）。全天分 3 段。
+- 失败归类 8 条：`export` ×3、`generation` ×2、`isolate-source` ×1、`summary` ×1、`upload` ×1。两条 generation 是已知 `classify_cards` 同名错误行盲区——错误卡早已出现却空等到 2700 s；本轮未改管线、未自动重试。
+- 清理 84 份已验证副本 / 673,042,432 字节（回执 `retention-20261215T154745186607.json`），0 issues。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站。
+- 待本人定：8 条失败是否授权重跑；工作本 985 卡是否轮换。
+- 详情：`ProjectInfo/sessions/2026-1215-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261215T0740-scheduled/batch-report.json`。
+
 ## 1345 收集端：图文 11+9、视频阶段无候选；Studio 面板三次停止与本地代理交付（2026-12-14 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用、指纹与目录一致），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 11、failed 9**；11 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（11/11），合同复核 11/11 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
