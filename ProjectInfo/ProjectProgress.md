@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1435 收集端：图文 17+3、视频阶段无候选；一次推送瞬时失败自愈（2026-12-16 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 17、failed 3**；17 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（17/17），合同复核 17/17 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料且已有视频记录；按技能不改用入库顺序填配额，未领取、未生成。
+- **运行级事件**：10:10:19 `Poi67i2GDns` 被 `studio_unavailable` 挡在 claim 前（panel=false、reload 无效，未耗 claim），重开浏览器后 10:12:51 补领（后因 generation 超时失败）。11:39:25 `XodIFnxCcPQ` 的 `publish-notebooklm-resource.sh` push 报 `LibreSSL SSL_ERROR_SYSCALL`（`ITEM_FAIL stage=deliver`，ledger 保持 ready，本地提交 `2b887e56`）；下一条 11:59:07 推送把它带上，`origin/main` 文件与 17/17 远端复核通过，未重调 NotebookLM。驱动按每 6 条在 09:36:26、12:38:02、14:27:52 三次重开浏览器均恢复。
+- 失败 3 条：`Poi67i2GDns` generation（信息图 2700 s 未出卡，已知 `classify_cards` 同名错误行盲区，未改管线）；`r8_8wotJOUM` export（演示文稿导出两路 `card not found`）；`9rOtJCUDjtQ` export（思维导图展开后 `MINDMAP_FAIL: 5 node(s) still collapsed`）。均按技能记 failed，未自动重试。
+- 清理 119 份已验证副本 / 999,018,496 字节（回执 `retention-20261216T143230837152.json`），0 issues。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站。
+- 待本人定：3 条失败是否授权重跑；工作本 1051 卡是否轮换。
+- 详情：`ProjectInfo/sessions/2026-1216-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261216T0740-scheduled/batch-report.json`。
+
 ## 1549 收集端：图文 12+8、视频阶段无候选；代理隧道中断约 50 分钟（2026-12-15 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 12、failed 8**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（12/12），合同复核 12/12 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
