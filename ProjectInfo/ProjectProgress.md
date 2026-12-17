@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1500 收集端：图文 13+7、视频阶段无候选；两次 claim 前面板阻断后重开恢复（2026-12-17 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 13、failed 7**；13 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（13/13），合同复核 13/13 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有视频记录；按技能不改用入库顺序填配额，未领取、未生成。浏览器探针 Studio 面板 true / 10 个新建按钮 / 1108 卡含 187 张视频卡。
+- **运行级事件**：10:31:47 `hXgG3IQLI_w` 与 13:44:17 `E2pYKwdo2Ww` 被 `studio_unavailable` 挡在 claim 前（面板不渲染 / studio-read CDP 超时，均未耗 claim），重开浏览器后 10:47:55、13:46:00 恢复并补领成功。10:06:37 `ARBNHvxiwiU` 的 `publish-notebooklm-resource.sh` push 报 `LibreSSL SSL_ERROR_SYSCALL`（`ITEM_FAIL stage=deliver`，ledger 保持 ready，本地提交 `411690a6`/`2c3ea5a9`）；11:06:21 `hXgG3IQLI_w` 成功推送把它带上，`origin/main` 文件与 13/13 远端复核通过，未重调 NotebookLM。驱动按每 6 条在 09:47:05、12:51:38 两次重开浏览器均恢复。
+- 失败 7 条：export ×4（`XTu1_EDwWYs`/`Zp4tJQJKIPs` 思维导图导出：前者展开后仍 5 节点折叠，后者 viewer 帧未出现；`h6rFEiW-v8Y`/`JBp8zvLVsgg` 演示文稿查看器下载 300 s 内无完整 pptx）、generation ×1（`LxWq65CZBU8` 演示文稿 2700 s 未出卡）、isolate-source ×1（`P7SDByLlCHw` 保留目标匹配 0/311 来源）、upload ×1（`oRHl2PLKwfY` 信息图上传后下一步 `urlopen EOF`）。均按技能记 failed，未自动重试。
+- 清理 91 份已验证副本 / 768,180,224 字节（回执 `retention-20261217T145150657142.json`），0 issues。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站。
+- 待本人定：7 条失败是否授权重跑；工作本 1108 卡是否轮换。
+- 详情：`ProjectInfo/sessions/2026-1217-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261217T0740-scheduled/batch-report.json`。
+
 ## 1435 收集端：图文 17+3、视频阶段无候选；一次推送瞬时失败自愈（2026-12-16 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 17、failed 3**；17 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（17/17），合同复核 17/17 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
