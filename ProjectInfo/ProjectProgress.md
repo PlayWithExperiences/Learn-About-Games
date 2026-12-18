@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1427 收集端：图文 7+13、视频阶段无候选；Studio/CDP 退化与 9 次 claim 前阻断（2026-12-18 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 7、failed 13**；7 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（7/7），合同复核 7/7 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba，`2026-1108-0811-narrative-expression.json`）且已有 `ready` 视频记录 `venba-video-20261110.json`；按技能不改按入库顺序补选，未领取、未生成、未耗视频额度。浏览器探针 Studio 面板 true / 10 个新建按钮 / 1162 卡含 187 张视频卡，视频概览控件可用。
+- **运行级事件**：前 9 次 claim 产出 7 ready + 2 failed（hVRdKoxvruA `generation`、xDRPfTpnHzY `summary`），gh3fn0tvyog 于 11:17 成为最后一条 ready。09:44:58 驱动按每 6 条重开浏览器，09:46:17 恢复。10:36 起 Studio 面板/CDP 明显退化；11:19–13:59 发生 **9 次 claim 前 `studio-read` cdp timeout 阻断**（rc=3，未耗 claim），监督脚本重启 headed Chrome 9 次均恢复；先后被挡的 9 个候选均在下一轮补领（随后阶段失败，未重复领取）。驱动日志 22 条 `ITEM_FAIL` = 13 条已 claim 候选失败 + 9 条 claim 前阻断，不是 22 条候选失败。
+- 失败 13 条：`export` ×10（8 条思维导图导出 `MINDMAP_FAIL: cdp timeout Runtime.evaluate`：`JrTjPxaDJgE`/`OTu_NlUisjY`/`Vpe7NqkmnzU`/`1WeZ3X_HZ6U`/`dReviFgx9bY`/`lGPdPZC6Xvk`/`4OQDLTdhTX8`/`VAlgoJYz068`；`MuScxiDIR5U` 演示文稿导出 `DECK_FAIL: card not found`；`oB1ocMxccCc` 思维导图展开后仍 5 节点折叠）、`summary` ×2（`xDRPfTpnHzY` 仅抽出 11 条、要求 12；`Fo-238XJaq8` 仅 10 条、要求 11）、`generation` ×1（`hVRdKoxvruA` `stacked_bar_chart` 卡 2700 s 未就绪，强制刷新 9 次后 cards=0）。均按技能记 failed，未自动重试；未改共享管线。
+- 清理 49 份已验证媒体副本 / 437,473,280 字节（回执 `retention-20261218T142410529162.json`，0 issues）。前两次 `--apply` 因瞬时 GitHub 网络失败保留全部媒体（14:19:47 API EOF；14:23:30 `git ls-remote` 30 s 超时），第三次 14:24:10 恢复并成功；失败回执保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：13 条 failed 是否授权重跑；工作本已 1162 卡（187 张视频卡），是否轮换；Studio/CDP 反复退化与导图导出超时是否后续排查。
+- 详情：`ProjectInfo/sessions/2026-1218-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261218T0740-scheduled/batch-report.json`。
+
 ## 1500 收集端：图文 13+7、视频阶段无候选；两次 claim 前面板阻断后重开恢复（2026-12-17 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 13、failed 7**；13 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（13/13），合同复核 13/13 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
