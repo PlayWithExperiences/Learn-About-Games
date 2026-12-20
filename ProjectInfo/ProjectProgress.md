@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1445 收集端：图文 15+5（1 条来源误配待隔离）、视频阶段无候选；18 次 claim 前 Studio 阻断均重开恢复（2026-12-20 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（15/15），合同复核 15/15 无问题（思维导图「全部展开」深度 3–4、折叠 0）。**来源核对仅 14/15**：`youtube-7LU0h2mJEtc`（2020 IGF/GDCA）的 `import-source` 误复用 2021 年颁奖礼来源（`youtube-i2su2NAjm9o` 12-13 失败尝试留下），摘要/产物基于 2021 年内容；已交付的 `notebooklm-resources/2026-1220-0905-practitioner-interviews-podcasts.json` 需消费端 quarantine，本轮未改 ledger/已交付文件，待本人决定。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有视频记录；按技能不改按入库顺序补选，未领取、未生成、未耗视频额度。
+- **运行级事件**：每条 ready 后下一次 claim 前 Studio 列表读取 `STUDIO_LIST_FAIL: cdp timeout Runtime.evaluate`（18 次、均 rc=3 未耗 claim），supervisor 重开 headed Chrome 18 次均恢复，18 个被挡候选全部在后续轮领取；驱动日志 23 条 ITEM_FAIL = 5 条候选失败 + 18 条 claim 前阻断。第一段监督 16 轮于 13:32:23 正常结束（preflight 仍 ready），第二段 13:32:33 续跑，第 20 轮 14:34:19 见 `daily_limit_reached` 停止。日志无 429/配额消息。
+- 失败 5 条：export ×4（`3LUlcTKQ-4Y`、`KbFs9ghIIEI` 思维导图 cdp timeout；`nPaEUYZsFak` 演示文稿 cdp timeout Runtime.evaluate；`RCk0bipJx84` 演示文稿 cdp timeout Page.enable）、isolate-source ×1（`ledzya1YVSg` 保留来源匹配 0/352）。均按技能记 failed，未自动重试。
+- 清理 105 份已验证媒体副本 / 859,803,648 字节（一次成功，回执 `retention-20261220T143856216525.json`，0 issues）。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：① 对 `youtube-7LU0h2mJEtc` 已交付坏件做消费端隔离，是否重采；② `title_matches`/`source_identity_ok` 增加年份等硬校验（改共享管线需授权）；③ 5 条 failed 是否授权重跑；④ 工作本 1219 卡（364 来源）是否轮换。
+- 详情：`ProjectInfo/sessions/2026-1220-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261220T0740-scheduled/batch-report.json`。
+
 ## 1427 收集端：图文 7+13、视频阶段无候选；Studio/CDP 退化与 9 次 claim 前阻断（2026-12-18 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ready 7、failed 13**；7 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（7/7），合同复核 7/7 无问题（思维导图「全部展开」深度 3–4、折叠 0）。
