@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1613 收集端：图文 17+3、视频阶段无候选；来源核对 17/17 通过，代理出口切换致约半小时阻断（2026-12-21 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 17、failed 3**；17 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 字节 sha256 一致（17/17），合同复核 17/17、独立来源核对 17/17 无问题（oEmbed 标题与导入/隔离来源一致；6 条导入占位 URL 随后正确解析）。思维导图「全部展开」深度 3–4、折叠 0；51/51 远端产物字节与本地一致，17 份 PPTX 均有中文页面。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有 `ready` 视频记录 `venba-video-20261110.json`；未领取、未生成、未耗视频额度。首次驱动在浏览器已关闭时 CDP connect 报 `VIDEO_BATCH_FAIL: fetch failed`；重开 headed Chrome、只读探针通过后重跑 rc=0，仍 `no_candidate`。
+- **运行级事件**：18 次 claim 前 `studio-read` cdp timeout（rc=3、未耗 claim），重开 headed Chrome 后均恢复并补领；驱动日志 21 条 ITEM_FAIL = 3 条已 claim 失败 + 18 条 claim 前阻断。约 08:53–09:30 现有代理出口为香港，NotebookLM 落 `location=unsupported`；09:28 出口恢复东京，重开同一隔离画像后 09:29:56 就绪、09:30 续跑；未改代理、账号或端点。
+- 失败 3 条：`import-source` ×1（`f4Hdyl0avz8`，来源 180 s 未出现、`SOURCES_AFTER: []`）、`generation` ×1（`hB_amv0ptA0`，演示文稿卡 2700 s 未就绪、cards=0、CDP timeout）、`export` ×1（`COw9RObiK7c`，导图深度 2 不足 3，展开证据保留）。均按技能记 failed，未自动重试。
+- 清理：首次 16:12:56 `ls-remote` 30 s 超时，保留全部；16:13:34 进程级代理环境一次重试成功，清理 119 份已验证副本 / 1,001,172,992 allocated bytes，0 issues（回执 `retention-20261221T161334262500.json`）。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：本轮 3 条 failed 是否授权重跑；工作本现 1276 卡（383 来源）是否轮换或拆分；上轮 `youtube-7LU0h2mJEtc` 的隔离/重采及 `title_matches` 年份校验仍待定。
+- 详情：`ProjectInfo/sessions/2026-1221-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261221T0740-scheduled/batch-report.json`。
+
 ## 1445 收集端：图文 15+5（1 条来源误配待隔离）、视频阶段无候选；18 次 claim 前 Studio 阻断均重开恢复（2026-12-20 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 15、failed 5**；15 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端字节 sha256 一致（15/15），合同复核 15/15 无问题（思维导图「全部展开」深度 3–4、折叠 0）。**来源核对仅 14/15**：`youtube-7LU0h2mJEtc`（2020 IGF/GDCA）的 `import-source` 误复用 2021 年颁奖礼来源（`youtube-i2su2NAjm9o` 12-13 失败尝试留下），摘要/产物基于 2021 年内容；已交付的 `notebooklm-resources/2026-1220-0905-practitioner-interviews-podcasts.json` 需消费端 quarantine，本轮未改 ledger/已交付文件，待本人决定。
