@@ -23,7 +23,7 @@ v0.2 把 M0 的纵向切片扩展成一张可以继续生长的游戏知识网�
 
 EGDS 是 PlayWithExperiences 提出并持续修订的一种设计视角，不是唯一行业标准。EGDS Framework Node 只表达方法结构；Capability 才参与个人实践状态和职业画像；Knowledge Topic 只提供理解背景。
 
-当前方法入口为 [EGDS v0.3](https://playwithexperiences.github.io/Learn-About-Games/egds/)。站内只保存可核查摘要和原始链接，不镜像完整 PKM；v0.3 口径于 2026-09-10 经 EGDS 项目确认；[PlayWithExperiences Digital Garden](https://play-with-experiences-digital-garden.vercel.app/) 提供概念和案例来源，其中部分页面保留历史名称。
+当前方法入口为 [EGDS v0.3](https://playwithexperiences.github.io/Learn-About-Games/egds/)。站内只保存可核查摘要和原始链接，不镜像完整 PKM；v0.3 口径于 2026-09-10 经 EGDS 项目确认；完整词条目录、关系网络与可调用技能见 [EGDS 独立站](https://playwithexperiences.github.io/PWE-EGDS-site/)。
 
 ## 本地命令
 

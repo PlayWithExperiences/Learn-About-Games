@@ -98,9 +98,9 @@ test('publishes the current EGDS method from PKM while preserving its article hi
     await expect(history.getByRole('link', { name: article.name, exact: true })).toHaveAttribute('href', article.href);
   }
 
-  await expect(page.getByRole('link', { name: '打开当前 EGDS Digital Garden', exact: true })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: '打开 EGDS 独立站', exact: true })).toHaveAttribute(
     'href',
-    'https://play-with-experiences-digital-garden.vercel.app/',
+    'https://playwithexperiences.github.io/PWE-EGDS-site/',
   );
   await expect(page.getByText(/本文已于 2026-09-10 与 EGDS 项目核对/)).toBeVisible();
   await expect(page.getByText(/四篇文章记录的是方法形成时的真实版本/)).toBeVisible();
