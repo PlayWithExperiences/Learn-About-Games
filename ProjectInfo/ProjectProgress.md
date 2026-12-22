@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1551 收集端：图文 18+2、视频阶段无候选；来源与产物核对 18/18（2026-12-22 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 18、failed 2**；18 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 字节 sha256 一致（18/18），合同复核 18/18、独立来源核对 18/18 无问题（oEmbed 标题与导入/隔离来源一致；10 条导入占位 URL 随后正确解析）。思维导图「全部展开」深度 3–4、折叠 0；54/54 远端产物字节与 item runner 上传记录一致，18 份 PPTX 8–15 页且均有中文页面。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有 `ready` 视频记录 `venba-video-20261110.json`；重开 headed Chrome、只读探针通过后运行驱动 rc=0，仍 `no_candidate`，未领取、未生成、未耗视频额度。
+- **运行级事件**：18 次 claim 前 `studio-read` cdp timeout（rc=3、未耗 claim），重开 headed Chrome 后均恢复并补领；驱动日志 21 条 ITEM_FAIL = 2 条已 claim 失败 + 18 条 claim 前阻断 + 1 条 ready 条目交付瞬时失败。`youtube-W7-gIHOOues` 的交付推送 10:06 报 `SSL_ERROR_SYSCALL`，其提交后来被成功交付推送带上，15:36 只重跑交付步骤确认远端一致，未重调 NotebookLM；未改代理、账号或端点。
+- 失败 2 条：`upload` ×1（`bce2ZORd-EU`，三件已生成导出，演示文稿上传返回 HTTP 500）、`isolate-source` ×1（`DFM5zbekZ7c`，目标来源匹配 0/391）。均按技能记 failed，未自动重试。
+- 清理：首次 15:41:32 `ls-remote` 30 s 超时，保留全部；15:42:09 进程级代理环境一次重试成功，清理 126 份已验证副本 / 1,124,028,416 allocated bytes，0 issues（回执 `retention-20261222T154209485049.json`）。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：本轮 2 条 failed 是否授权重跑；工作本现 1333 卡（402 来源）是否轮换或拆分；上轮 `youtube-7LU0h2mJEtc` 的隔离/重采及 `title_matches` 年份校验仍待定。
+- 详情：`ProjectInfo/sessions/2026-1222-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261222T0740-scheduled/batch-report.json`。
+
 ## 1613 收集端：图文 17+3、视频阶段无候选；来源核对 17/17 通过，代理出口切换致约半小时阻断（2026-12-21 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 17、failed 3**；17 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 字节 sha256 一致（17/17），合同复核 17/17、独立来源核对 17/17 无问题（oEmbed 标题与导入/隔离来源一致；6 条导入占位 URL 随后正确解析）。思维导图「全部展开」深度 3–4、折叠 0；51/51 远端产物字节与本地一致，17 份 PPTX 均有中文页面。
