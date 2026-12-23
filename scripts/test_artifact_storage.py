@@ -119,8 +119,57 @@ class StorageConfigAndProxyTests(unittest.TestCase):
     def test_setup_script_hides_rclone_token_output_and_guards_existing_folder(self):
         script = SETUP_SH.read_text(encoding="utf-8")
         self.assertIn("--no-output", script)
-        self.assertIn('scope="drive.file"' if False else "scope=drive.file", script)
+        self.assertIn("scope=drive.file", script)
         self.assertIn("Refusing to run 'rclone link' on a pre-existing non-empty folder", script)
+        self.assertIn("load_google_desktop_oauth_json", script)
+        self.assertIn("upsert_rclone_drive_oauth", script)
+        self.assertIn("refresh_token", script)
+
+    def test_desktop_oauth_json_import_and_rclone_conf_upsert_guards(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            good_json = root / "client_secret_ok.json"
+            good_json.write_text(
+                json.dumps({
+                    "installed": {
+                        "client_id": "123456-abc.apps.googleusercontent.com",
+                        "client_secret": "GOCSPX-top-secret-value",
+                    }
+                }),
+                encoding="utf-8",
+            )
+            cid, csec = storage.load_google_desktop_oauth_json(good_json)
+            self.assertEqual(cid, "123456-abc.apps.googleusercontent.com")
+            self.assertEqual(csec, "GOCSPX-top-secret-value")
+
+            # Reject 'web' OAuth client JSON.
+            web_json = root / "client_secret_web.json"
+            web_json.write_text(
+                json.dumps({"web": {"client_id": "123-x.apps.googleusercontent.com", "client_secret": "secret"}}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(storage.StorageError):
+                storage.load_google_desktop_oauth_json(web_json)
+
+            # Upsert preserves sibling remotes (including '%' tokens), clears stale token, enforces 0600,
+            # and refuses overwriting a broad-scope remote.
+            conf = root / "rclone.conf"
+            conf.write_text(
+                "[OtherRemote]\nType = s3\nSpecialKey = abc%20def\n\n"
+                "[lag-gdrive]\ntype = drive\nscope = drive.file\ntoken = {\"access_token\":\"old\"}\n\n"
+                "[broad-gdrive]\ntype = drive\nscope = drive\n",
+                encoding="utf-8",
+            )
+            storage.upsert_rclone_drive_oauth(conf, "lag-gdrive", cid, csec)
+            self.assertEqual(conf.stat().st_mode & 0o777, 0o600)
+            text = conf.read_text(encoding="utf-8")
+            self.assertIn("SpecialKey = abc%20def", text)
+            self.assertIn("client_id = 123456-abc.apps.googleusercontent.com", text)
+            self.assertIn("client_secret = GOCSPX-top-secret-value", text)
+            self.assertNotIn('"access_token":"old"', text)
+
+            with self.assertRaises(storage.StorageError):
+                storage.upsert_rclone_drive_oauth(conf, "broad-gdrive", cid, csec)
 
 
 class GitHubShardUploadTests(unittest.TestCase):

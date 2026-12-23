@@ -18,6 +18,7 @@ files back to `Medill-East/IMGStorage`.
 from __future__ import annotations
 
 import base64
+import configparser
 import datetime as dt
 import hashlib
 from html.parser import HTMLParser
@@ -43,6 +44,7 @@ DEFAULT_GDRIVE_REMOTE = "lag-gdrive"
 DEFAULT_GDRIVE_FOLDER = "Learn-About-Games-Slides"
 
 SHARD_REPO_RE = re.compile(r"^([A-Za-z0-9_.-]+)/(LAG-Images-\d{2,})$")
+REMOTE_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 DRIVE_FILE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{15,80}$")
 DRIVE_VIEW_URL_RE = re.compile(r"^https://drive\.google\.com/file/d/([A-Za-z0-9_-]{15,80})/view$")
 SAFE_LOCAL_PROXY_RE = re.compile(r"^http://(?:127\.0\.0\.1|localhost):[0-9]{2,5}/?$")
@@ -711,6 +713,85 @@ def upload_option1_artifacts(
     shutil.copy(files["slides"], staged_pptx)
     uploads["slides"] = upload_slides_gdrive(staged_pptx, config, run_cmd=run_cmd, http_get=http_get)
     return uploads
+
+
+def load_google_desktop_oauth_json(path: Path) -> tuple[str, str]:
+    """Read a Google Cloud Desktop OAuth client JSON without ever echoing client_secret."""
+    if not path.is_file():
+        raise StorageError(f"OAuth client JSON file not found: {path}")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise StorageError(f"invalid OAuth client JSON at {path}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise StorageError(f"OAuth client JSON must be an object: {path}")
+    if "installed" not in data:
+        if "web" in data:
+            raise StorageError(
+                "OAuth client JSON is a 'Web application' credential ('web'); "
+                "create a 'Desktop app' ('installed') OAuth client instead."
+            )
+        raise StorageError(f"OAuth client JSON missing 'installed' desktop client block: {path}")
+    block = data["installed"]
+    if not isinstance(block, dict):
+        raise StorageError(f"OAuth client JSON 'installed' block must be an object: {path}")
+    client_id = str(block.get("client_id") or "").strip()
+    client_secret = str(block.get("client_secret") or "").strip()
+    if not client_id or any(ch.isspace() for ch in client_id) or not client_id.endswith(".apps.googleusercontent.com"):
+        raise StorageError("OAuth client JSON has an invalid Google client_id")
+    if not client_secret or any(ch.isspace() for ch in client_secret):
+        raise StorageError("OAuth client JSON is missing a valid client_secret")
+    return client_id, client_secret
+
+
+def upsert_rclone_drive_oauth(
+    conf_path: Path,
+    remote: str,
+    client_id: str,
+    client_secret: str,
+) -> None:
+    """Safely write a drive.file remote's custom OAuth credentials into rclone.conf (mode 0600)."""
+    if not REMOTE_NAME_RE.fullmatch(remote):
+        raise StorageError(f"invalid rclone remote name: {remote!r}")
+    cp = configparser.RawConfigParser()
+    cp.optionxform = str  # Preserve exact option casing across existing remotes.
+    if conf_path.is_file():
+        cp.read(conf_path, encoding="utf-8")
+    if cp.has_section(remote):
+        existing_type = cp.get(remote, "type", fallback="").strip()
+        existing_scope = cp.get(remote, "scope", fallback="").strip()
+        if existing_type and existing_type != "drive":
+            raise StorageError(
+                f"refusing to overwrite existing non-drive remote {remote!r} (type={existing_type!r})"
+            )
+        if existing_scope and existing_scope != "drive.file":
+            raise StorageError(
+                f"refusing to overwrite existing remote {remote!r} with scope={existing_scope!r} (expected 'drive.file')"
+            )
+    else:
+        cp.add_section(remote)
+
+    cp.set(remote, "type", "drive")
+    cp.set(remote, "scope", "drive.file")
+    cp.set(remote, "client_id", client_id)
+    cp.set(remote, "client_secret", client_secret)
+    # Drop any stale token so rclone performs a clean handshake bound to the new OAuth client.
+    cp.remove_option(remote, "token")
+
+    conf_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = conf_path.with_suffix(conf_path.suffix + ".tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            cp.write(fh)
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, conf_path)
+    except Exception:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        raise
 
 
 def artifact_fields_from_upload(kind: str, upload: dict) -> dict:

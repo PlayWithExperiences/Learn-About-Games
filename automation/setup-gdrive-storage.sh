@@ -2,9 +2,13 @@
 # One-time interactive setup for Option 1 storage:
 #   - Verifies/creates public GitHub WebP image shard repo Medill-East/LAG-Images-01 (default branch: main)
 #   - Authorizes a least-privilege rclone Google Drive remote (`scope=drive.file`, `--no-output` to never echo tokens)
+#     with optional custom Google Cloud Desktop OAuth JSON (avoids rclone shared client 403 rate_limit_exceeded)
 #   - Creates & shares a dedicated `Learn-About-Games-Slides` folder on Google Drive (refusing to share pre-existing non-empty folders)
 #   - Runs a real end-to-end PPTX probe upload (MD5 + `rclone link` ID + unauthenticated HTTP 200 viewer & download probe + cleanup)
 #   - Activates `~/.local/state/learn-about-games/notebooklm-daily/storage-config.json`
+#
+# Usage:
+#   bash setup-gdrive-storage.sh [/path/to/client_secret_....json]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,6 +18,7 @@ REMOTE="${LAG_GDRIVE_REMOTE:-lag-gdrive}"
 FOLDER="${LAG_GDRIVE_FOLDER:-Learn-About-Games-Slides}"
 IMAGE_PREFIX="${LAG_IMAGE_REPO_PREFIX:-Medill-East/LAG-Images-}"
 SHARD_LIMIT_KB="${LAG_IMAGE_SHARD_LIMIT_KB:-819200}"
+OAUTH_JSON_INPUT="${1:-${LAG_GDRIVE_OAUTH_JSON:-}}"
 
 RCLONE="${LAG_RCLONE_BIN:-$(command -v rclone || echo /opt/homebrew/bin/rclone)}"
 GH="${LAG_GH_BIN:-$(command -v gh || echo /opt/homebrew/bin/gh)}"
@@ -49,27 +54,111 @@ print(f"Active WebP image shard ready: {repo} ({branch})")
 PY
 
 echo "=== 2. Authorizing least-privilege rclone Google Drive remote ($REMOTE, scope=drive.file) ==="
-REMOTES="$("$RCLONE" listremotes)"
-if printf '%s\n' "$REMOTES" | grep -qx "${REMOTE}:"; then
-  echo "Remote ${REMOTE}: already exists; verifying backend type and drive.file scope without printing secrets..."
-  python3 - "$RCLONE" "$REMOTE" <<'PY'
+RCLONE_CONF="$("$RCLONE" config file | tail -n 1)"
+
+REMOTE_STATE="$(python3 - "$RCLONE" "$REMOTE" <<'PY'
 import json, subprocess, sys
-out = subprocess.check_output([sys.argv[1], "config", "dump"], text=True)
-cfg = json.loads(out).get(sys.argv[2])
+rclone, remote = sys.argv[1:3]
+out = subprocess.check_output([rclone, "config", "dump"], text=True)
+cfg = json.loads(out).get(remote)
+if cfg is None:
+    print("ABSENT")
+    raise SystemExit(0)
 if not isinstance(cfg, dict) or cfg.get("type") != "drive" or cfg.get("scope") != "drive.file":
     raise SystemExit(
-        f"ERROR: existing remote {sys.argv[2]!r} must have type='drive' and scope='drive.file' "
+        f"ERROR: existing remote {remote!r} must have type='drive' and scope='drive.file' "
         f"(got type={cfg.get('type') if isinstance(cfg, dict) else None!r}, scope={cfg.get('scope') if isinstance(cfg, dict) else None!r}). "
         "Refusing to reuse an unverified or broad-scope remote."
     )
-print(f"Verified existing remote {sys.argv[2]!r}: type=drive, scope=drive.file")
+raw_token = str(cfg.get("token") or "").strip()
+has_token = False
+if raw_token:
+    try:
+        tok = json.loads(raw_token)
+        has_token = isinstance(tok, dict) and bool(tok.get("access_token")) and bool(tok.get("refresh_token"))
+    except json.JSONDecodeError:
+        has_token = False
+has_client = bool(str(cfg.get("client_id") or "").strip()) and bool(str(cfg.get("client_secret") or "").strip())
+if has_token:
+    print("READY_CUSTOM" if has_client else "READY_SHARED")
+else:
+    print("INCOMPLETE_CUSTOM" if has_client else "INCOMPLETE_SHARED")
 PY
-else
-  echo "Browser will open Google sign-in. Choose your Google Drive account and approve 'drive.file' access."
-  "$RCLONE" config create "$REMOTE" drive scope=drive.file --no-output
+)"
+
+if [[ -z "$OAUTH_JSON_INPUT" && ( "$REMOTE_STATE" == "ABSENT" || "$REMOTE_STATE" == "INCOMPLETE_SHARED" ) && -t 0 ]]; then
+  echo "Tip: rclone's shared OAuth client often hits Google 403 rate_limit_exceeded."
+  echo "Paste or drag your Google Cloud Desktop OAuth JSON path (e.g. ~/Downloads/client_secret_....json),"
+  printf "or press Enter to try rclone's shared client: "
+  read -r OAUTH_JSON_INPUT || true
 fi
 
-RCLONE_CONF="$("$RCLONE" config file | tail -n 1)"
+if [[ -n "$OAUTH_JSON_INPUT" ]]; then
+  python3 - "$ROOT" "$RCLONE_CONF" "$REMOTE" "$OAUTH_JSON_INPUT" <<'PY'
+import re, sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "automation"))
+import artifact_storage as st
+
+raw = sys.argv[4].strip()
+if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ("'", '"'):
+    raw = raw[1:-1]
+# Unescape Finder drag-and-drop backslash-escaped spaces/chars when unquoted.
+raw = re.sub(r"\\([ ()\[\]])", r"\1", raw)
+json_path = Path(raw).expanduser()
+client_id, client_secret = st.load_google_desktop_oauth_json(json_path)
+st.upsert_rclone_drive_oauth(Path(sys.argv[2]), sys.argv[3], client_id, client_secret)
+tail = client_id[-36:] if len(client_id) > 36 else client_id
+print(f"Loaded custom Desktop OAuth client_id (...{tail}) into rclone.conf (mode 0600).")
+PY
+  REMOTE_STATE="INCOMPLETE_CUSTOM"
+fi
+
+if [[ "$REMOTE_STATE" == "READY_CUSTOM" || "$REMOTE_STATE" == "READY_SHARED" ]]; then
+  echo "Verified existing remote ${REMOTE}: type=drive, scope=drive.file, token=present ($REMOTE_STATE)"
+else
+  # Fail fast with an actionable message if a previous rclone OAuth callback is still holding port 53682.
+  python3 - <<'PY'
+import socket
+s = socket.socket()
+try:
+    busy = s.connect_ex(("127.0.0.1", 53682)) == 0
+finally:
+    s.close()
+if busy:
+    raise SystemExit(
+        "ERROR: localhost:53682 is already in use by an earlier rclone OAuth process.\n"
+        "Press Ctrl+C in the previous terminal (or stop the old rclone process) and run this script again."
+    )
+PY
+  echo "Browser will open Google sign-in. Choose your Google Drive account and approve 'drive.file' access."
+  if [[ "$REMOTE_STATE" == "ABSENT" ]]; then
+    "$RCLONE" config create "$REMOTE" drive scope=drive.file --no-output
+  else
+    "$RCLONE" config update "$REMOTE" scope=drive.file config_refresh_token=true --no-output
+  fi
+
+  python3 - "$RCLONE" "$REMOTE" <<'PY'
+import json, subprocess, sys
+rclone, remote = sys.argv[1:3]
+out = subprocess.check_output([rclone, "config", "dump"], text=True)
+cfg = json.loads(out).get(remote)
+if not isinstance(cfg, dict) or cfg.get("type") != "drive" or cfg.get("scope") != "drive.file":
+    raise SystemExit(f"ERROR: remote {remote!r} failed post-auth type/scope check.")
+raw_token = str(cfg.get("token") or "").strip()
+try:
+    tok = json.loads(raw_token) if raw_token else {}
+except json.JSONDecodeError:
+    tok = {}
+if not isinstance(tok, dict) or not tok.get("access_token") or not tok.get("refresh_token"):
+    raise SystemExit(
+        f"ERROR: remote {remote!r} did not receive a complete OAuth token (access_token + refresh_token). "
+        "Re-run with your own Google Cloud Desktop OAuth JSON if Google returned 403 rate_limit_exceeded."
+    )
+print(f"Verified newly authorized remote {remote!r}: type=drive, scope=drive.file, refresh_token=present")
+PY
+fi
+
 if [[ -f "$RCLONE_CONF" ]]; then
   chmod 600 "$RCLONE_CONF"
 fi
