@@ -1,13 +1,28 @@
 ---
+import { projectDocuments } from '../i18n/documents';
+import type { Locale } from '../i18n/ui';
+import { sitePath } from '../lib/site-path';
 import { rewriteProjectDocLinks } from '../lib/project-doc-link';
 
 interface Props {
+  locale?: Locale;
+  id: string;
   html: string;
   sourceFilePath: string;
 }
 
-const { html, sourceFilePath } = Astro.props;
+const { locale = 'zh-CN', id, html, sourceFilePath } = Astro.props;
+const doc = projectDocuments[id];
 const linkedHtml = rewriteProjectDocLinks(html, sourceFilePath, import.meta.env.BASE_URL);
 ---
 
-<Fragment set:html={linkedHtml} />
+{locale === 'en' ? (
+  <>
+    <a href={sitePath('about/', locale)}>← About Learn About Games</a>
+    <h1>{doc.title}</h1>
+    <p class="lede">{doc.summary}</p>
+    <p><a href={sitePath(doc.link, locale)}>{doc.action}</a></p>
+    <p><a href={sitePath(`project/${id}/`)} hreflang="zh-CN">Read the full {doc.title} (Chinese)</a></p>
+    <p><a href="https://github.com/PlayWithExperiences/Learn-About-Games" rel="noreferrer">GitHub repository (Chinese) ↗</a></p>
+  </>
+) : <Fragment set:html={linkedHtml} />}

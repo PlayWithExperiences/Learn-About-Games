@@ -1,12 +1,20 @@
 ---
+import { pages } from '../../i18n/pages';
+import { type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import BaseLayout from '../../layouts/BaseLayout.astro';
+const { locale = 'zh-CN' } = Astro.props;
+const t = pages[locale];
 ---
-<BaseLayout title="研究目录已迁至 GPA" description="游戏研究组织、院校与学位申请信息由 Game Program Atlas 统一承载。">
+<BaseLayout locale={locale} title={t.moved} description={t.movedMeta}>
   <section class="page-shell" style="padding-block:3rem;max-width:60rem">
     <p class="plain-label">Game Program Atlas</p>
-    <h1>研究目录已迁至 GPA</h1>
-    <p>研究组织、院校、学位项目与申请信息由 Game Program Atlas 统一整理。Learn About Games 专注游戏的变迁、游戏设计知识与学习资源。</p>
-    <p><a href="https://playwithexperiences.github.io/Game-Program-Atlas/ecosystem.html" rel="noreferrer">查看 GPA 研究组织目录 ↗</a></p>
-    <p><a href="https://playwithexperiences.github.io/Game-Program-Atlas/" rel="noreferrer">院校与学位地图 ↗</a> · <a href="https://playwithexperiences.github.io/Game-Program-Atlas/calendar.html" rel="noreferrer">申请日历 ↗</a></p>
+    <h1>{t.moved}</h1>
+    <p>{t.movedBody}</p>
+    <p><a href="https://playwithexperiences.github.io/Game-Program-Atlas/ecosystem.html" rel="noreferrer">{t.directory}</a></p>
+    <p><a href="https://playwithexperiences.github.io/Game-Program-Atlas/" rel="noreferrer">{t.degrees}</a> · <a href="https://playwithexperiences.github.io/Game-Program-Atlas/calendar.html" rel="noreferrer">{t.calendar}</a></p>
   </section>
 </BaseLayout>

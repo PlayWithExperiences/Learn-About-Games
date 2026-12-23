@@ -1,10 +1,13 @@
 ---
+import { mapCopy } from '../i18n/mapCopy';
+import { textFor, type Locale } from '../i18n/ui';
 import MapInspector from './MapInspector.astro';
 import { buildEgdsMapLayout } from '../lib/map-geometry';
-import { sitePath } from '../lib/site-path';
+import { pathsFor } from '../lib/site-path';
 import type { Catalog, EgdsFrameworkNodeKind } from '../lib/catalog/validate';
 
 interface Props {
+  locale?: Locale;
   egdsFrameworkNodes: Catalog['egdsFrameworkNodes'];
   egdsFrameworkRelations: Catalog['egdsFrameworkRelations'];
   capabilities: Catalog['capabilities'];
@@ -12,6 +15,10 @@ interface Props {
   capabilityRelations: Catalog['capabilityRelations'];
 }
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = mapCopy[locale];
+const text = textFor(locale);
+const href = pathsFor(locale);
 const {
   egdsFrameworkNodes,
   egdsFrameworkRelations,
@@ -37,15 +44,15 @@ const allEntities = [
     ...entity,
     key: `capability:${entity.id}` as const,
     kind: 'capability' as const,
-    kindLabel: '能力',
-    href: sitePath(`capabilities/${entity.id}/`),
+    kindLabel: t.capability,
+    href: href(`capabilities/${entity.id}/`),
   })),
   ...knowledgeTopics.map((entity) => ({
     ...entity,
     key: `knowledge-topic:${entity.id}` as const,
     kind: 'knowledge-topic' as const,
-    kindLabel: '知识议题',
-    href: sitePath(`topics/${entity.id}/`),
+    kindLabel: t.topic,
+    href: href(`topics/${entity.id}/`),
   })),
 ].sort((left, right) => compareCodeUnits(left.key, right.key));
 const entitiesByFrameworkNodeId = new Map(egdsFrameworkNodes.map((node) => [
@@ -72,17 +79,17 @@ const outlineBranches = outlineRoot
   : [];
 const expandableKinds = new Set<EgdsFrameworkNodeKind>(['entry', 'stage', 'lever', 'cluster']);
 const frameworkTypeLabels: Record<EgdsFrameworkNodeKind, string> = {
-  root: 'EGDS 根节点',
-  branch: '主分支',
-  entry: '体验入口',
-  stage: '过程阶段',
-  lever: '设计杠杆',
-  cluster: '能力群',
-  'external-entry': '外部入口',
+  root: t.root,
+  branch: t.branch,
+  entry: t.entry,
+  stage: t.stage,
+  lever: t.lever,
+  cluster: t.cluster,
+  'external-entry': t.external,
 };
 const relationLabels = {
-  supports: '支持',
-  complements: '互补',
+  supports: t.supports,
+  complements: t.complements,
 } as const;
 const mapData = JSON.stringify({
   frameworkNodes: egdsFrameworkNodes,
@@ -100,32 +107,32 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
   class="capability-map"
   data-egds-map
   data-layout-mode={layout.mode}
-  data-site-base={sitePath()}
+  data-site-base={href()}
   aria-labelledby="capability-map-title"
 >
   <header class="map-key">
     <div>
       <h2 id="capability-map-title">EGDS Expertise Map</h2>
-      <p>框架节点表达作者方法，能力与知识议题按需展开。位置不表示价值、难度或学习顺序。</p>
+      <p>{t.keyNote}</p>
     </div>
-    <ul aria-label="地图图例">
-      <li><span class="map-key__framework" aria-hidden="true"></span><strong>EGDS 方法</strong><span>作者框架</span></li>
-      <li><span class="map-key__capability" aria-hidden="true"></span><strong>能力</strong><span>可实践并进入详情</span></li>
-      <li><span class="map-key__topic" aria-hidden="true"></span><strong>知识议题</strong><span>提供理解背景</span></li>
-      <li><span class="map-key__supports" aria-hidden="true"></span><strong>支持</strong><span>有向作用</span></li>
-      <li><span class="map-key__complements" aria-hidden="true"></span><strong>互补</strong><span>无向关系</span></li>
+    <ul aria-label={t.legend}>
+      <li><span class="map-key__framework" aria-hidden="true"></span><strong>{t.method}</strong><span>{t.framework}</span></li>
+      <li><span class="map-key__capability" aria-hidden="true"></span><strong>{t.capability}</strong><span>{t.practice}</span></li>
+      <li><span class="map-key__topic" aria-hidden="true"></span><strong>{t.topic}</strong><span>{t.contextTopic}</span></li>
+      <li><span class="map-key__supports" aria-hidden="true"></span><strong>{t.supports}</strong><span>{t.directed}</span></li>
+      <li><span class="map-key__complements" aria-hidden="true"></span><strong>{t.complements}</strong><span>{t.undirected}</span></li>
     </ul>
   </header>
 
   <div class="capability-map__toolbar">
-    <p data-map-status aria-live="polite">当前显示 EGDS 全貌。选择带数量的节点可展开具体能力与知识议题。</p>
-    <button type="button" data-return-map-overview hidden>收起条目</button>
+    <p data-map-status aria-live="polite">{t.overview}</p>
+    <button type="button" data-return-map-overview hidden>{t.collapse}</button>
   </div>
 
   <div
     class="capability-map__canvas"
     data-capability-map-canvas
-    aria-label="EGDS Expertise Map 桌面画布"
+    aria-label={t.canvas}
     style={`--map-height:${layout.height}px`}
   >
     <div
@@ -198,7 +205,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         width={layout.width}
         height={layout.height}
         viewBox={`0 0 ${layout.width} ${layout.height}`}
-        aria-label="当前选择的 Capability 直接关系"
+        aria-label={t.selected}
       >
         <defs>
           <marker id="egds-support-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="strokeWidth">
@@ -217,7 +224,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
             style="display:none"
             vector-effect="non-scaling-stroke"
           >
-            <title>{capabilitiesById.get(relation.fromId)?.name['zh-CN']} {relationLabels[relation.type]} {capabilitiesById.get(relation.toId)?.name['zh-CN']}：{relation.summary['zh-CN']}</title>
+            <title>{text(capabilitiesById.get(relation.fromId)?.name)} {relationLabels[relation.type]} {text(capabilitiesById.get(relation.toId)?.name)}{locale === 'en' ? ' · ' : '：'}{text(relation.summary)}</title>
           </path>
         ))}
       </svg>
@@ -241,22 +248,22 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
               style={boxStyle(box)}
             >
               <span class="egds-framework-node__type" data-framework-type-label>{frameworkTypeLabels[node.kind]}</span>
-              <h3>{node.name['zh-CN']}</h3>
+              <h3>{text(node.name)}</h3>
               {canExpand && (
                 <button
                   type="button"
                   data-expand-framework-node={node.id}
                   data-entity-count={directEntities.length}
                   aria-expanded="false"
-                  aria-label={`${node.name['zh-CN']}，展开 ${directEntities.length} 个条目`}
+                  aria-label={t.expandLabel(text(node.name), directEntities.length)}
                   disabled
-                >{directEntities.length} 项</button>
+                >{locale === 'en' ? `${directEntities.length} ${directEntities.length === 1 ? 'entry' : 'entries'}` : `${directEntities.length} 项`}</button>
               )}
               {externalEntry && (
-                <a data-external-entry-link href={sitePath(externalEntry.targetPath)} aria-label="前往 Innovation Atlas">前往 Innovation Atlas</a>
+                <a data-external-entry-link href={href(externalEntry.targetPath)} aria-label={t.atlas}>{t.atlas}</a>
               )}
               {directEntities.length === 0 && (frameworkChildrenById.get(node.id)?.length ?? 0) === 0 && expandableKinds.has(node.kind) && (
-                <span data-framework-empty>能力内容待补充</span>
+                <span data-framework-empty>{t.pending}</span>
               )}
               <small data-career-collapsed-count hidden></small>
             </article>
@@ -264,7 +271,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         })}
       </div>
 
-      <section class="capability-map__expansion" data-map-expansion aria-label="聚焦能力与知识议题" hidden>
+      <section class="capability-map__expansion" data-map-expansion aria-label={t.expanded} hidden>
         <div class="capability-map__entities">
           {allEntities.map((entity) => (
             <article
@@ -278,29 +285,29 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
               hidden
             >
               <span class="map-entity__type">{entity.kindLabel}</span>
-              <strong>{entity.name['zh-CN']}</strong>
+              <strong>{text(entity.name)}</strong>
               <small class="career-node-role-label" data-role-label hidden></small>
               <div class="map-entity__controls" data-map-entity-controls>
                 <button
                   type="button"
                   data-select-map-entity={entity.key}
-                  aria-label={`查看 ${entity.name['zh-CN']} 的关系`}
+                  aria-label={t.showLinks(text(entity.name))}
                   disabled
-                >关系</button>
-                <a data-map-entity-detail href={entity.href} aria-label={`打开 ${entity.name['zh-CN']} 详情`}>详情</a>
+                >{t.relations}</button>
+                <a data-map-entity-detail href={entity.href} aria-label={t.openDetails(text(entity.name))}>{t.details}</a>
               </div>
             </article>
           ))}
         </div>
-        <div class="capability-map__endpoints" aria-label="当前关系的外部端点">
+        <div class="capability-map__endpoints" aria-label={t.endpoints}>
           {capabilities.map((capability) => (
             <span
               class="map-relation-endpoint map-layout-box"
               data-relation-endpoint={capability.id}
               hidden
             >
-              <small>关系端点</small>
-              <strong>{capability.name['zh-CN']}</strong>
+              <small>{t.endpoint}</small>
+              <strong>{text(capability.name)}</strong>
             </span>
           ))}
         </div>
@@ -314,11 +321,11 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
       data-outline-framework-node={outlineRoot?.id}
       data-outline-node-kind={outlineRoot?.kind}
     >
-      <span>{outlineRoot ? frameworkTypeLabels[outlineRoot.kind] : 'EGDS 根节点'}</span>
-      <h2 id="egds-outline-title">{outlineRoot?.name['zh-CN'] ?? 'Expertise / EGDS'}</h2>
-      <p>{outlineRoot?.summary['zh-CN']}</p>
+      <span>{outlineRoot ? frameworkTypeLabels[outlineRoot.kind] : t.root}</span>
+      <h2 id="egds-outline-title">{text(outlineRoot?.name) || 'Expertise / EGDS'}</h2>
+      <p>{text(outlineRoot?.summary)}</p>
     </header>
-    <p class="capability-map__outline-note">关系查看需要 JavaScript，详情链接仍可使用。</p>
+    <p class="capability-map__outline-note">{t.outline}</p>
 
     <ol class="egds-outline-tree" data-outline-children={outlineRoot?.id}>
       {outlineBranches.map(({ node: branch, children }) => (
@@ -330,11 +337,11 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
           >
             <summary>
               <span>{frameworkTypeLabels[branch.kind]}</span>
-              <strong>{branch.name['zh-CN']}</strong>
+              <strong>{text(branch.name)}</strong>
               <small data-career-collapsed-count hidden></small>
             </summary>
             <div class="egds-outline-node-body">
-              <p>{branch.summary['zh-CN']}</p>
+              <p>{text(branch.summary)}</p>
               <ol data-outline-children={branch.id}>
                 {children.map(({ node, children: grandchildren }) => {
                   const directEntities = entitiesByFrameworkNodeId.get(node.id) ?? [];
@@ -348,17 +355,17 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
                       >
                         <summary>
                           <span>{frameworkTypeLabels[node.kind]}</span>
-                          <strong>{node.name['zh-CN']}</strong>
+                          <strong>{text(node.name)}</strong>
                           {directEntities.some(({ kind }) => kind === 'capability') && (
                             <small data-career-collapsed-count hidden></small>
                           )}
                         </summary>
                         <div class="egds-outline-node-body">
-                          <p>{node.summary['zh-CN']}</p>
+                          <p>{text(node.summary)}</p>
                           {node.kind === 'external-entry' && (
-                            <a data-external-entry-link href={sitePath('atlas/')} aria-label="前往 Innovation Atlas">前往 Innovation Atlas</a>
+                            <a data-external-entry-link href={href('atlas/')} aria-label={t.atlas}>{t.atlas}</a>
                           )}
-                          {empty && <p data-outline-empty>能力内容待补充</p>}
+                          {empty && <p data-outline-empty>{t.pending}</p>}
                           {directEntities.length > 0 && (
                             <ul class="egds-outline-entities">
                               {directEntities.map((entity) => (
@@ -369,16 +376,16 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
                                   data-career-node={entity.kind === 'capability' ? '' : undefined}
                                 >
                                   <span>{entity.kindLabel}</span>
-                                  <strong>{entity.name['zh-CN']}</strong>
+                                  <strong>{text(entity.name)}</strong>
                                   <small class="career-node-role-label" data-role-label hidden></small>
                                   <div data-map-entity-controls>
                                     <button
                                       type="button"
                                       data-select-map-entity={entity.key}
-                                      aria-label={`查看 ${entity.name['zh-CN']} 的关系`}
+                                      aria-label={t.showLinks(text(entity.name))}
                                       disabled
-                                    >关系</button>
-                                    <a data-map-entity-detail href={entity.href} aria-label={`打开 ${entity.name['zh-CN']} 详情`}>详情</a>
+                                    >{t.relations}</button>
+                                    <a data-map-entity-detail href={entity.href} aria-label={t.openDetails(text(entity.name))}>{t.details}</a>
                                   </div>
                                 </li>
                               ))}
@@ -398,14 +405,14 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
                                     >
                                       <summary>
                                         <span>{frameworkTypeLabels[grandchild.kind]}</span>
-                                        <strong>{grandchild.name['zh-CN']}</strong>
+                                        <strong>{text(grandchild.name)}</strong>
                                         {grandchildEntities.some(({ kind }) => kind === 'capability') && (
                                           <small data-career-collapsed-count hidden></small>
                                         )}
                                       </summary>
                                       <div class="egds-outline-node-body">
-                                        <p>{grandchild.summary['zh-CN']}</p>
-                                        {grandchildEmpty && <p data-outline-empty>能力内容待补充</p>}
+                                        <p>{text(grandchild.summary)}</p>
+                                        {grandchildEmpty && <p data-outline-empty>{t.pending}</p>}
                                         {grandchildEntities.length > 0 && (
                                           <ul class="egds-outline-entities">
                                             {grandchildEntities.map((entity) => (
@@ -416,16 +423,16 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
                                                 data-career-node={entity.kind === 'capability' ? '' : undefined}
                                               >
                                                 <span>{entity.kindLabel}</span>
-                                                <strong>{entity.name['zh-CN']}</strong>
+                                                <strong>{text(entity.name)}</strong>
                                                 <small class="career-node-role-label" data-role-label hidden></small>
                                                 <div data-map-entity-controls>
                                                   <button
                                                     type="button"
                                                     data-select-map-entity={entity.key}
-                                                    aria-label={`查看 ${entity.name['zh-CN']} 的关系`}
+                                                    aria-label={t.showLinks(text(entity.name))}
                                                     disabled
-                                                  >关系</button>
-                                                  <a data-map-entity-detail href={entity.href} aria-label={`打开 ${entity.name['zh-CN']} 详情`}>详情</a>
+                                                  >{t.relations}</button>
+                                                  <a data-map-entity-detail href={entity.href} aria-label={t.openDetails(text(entity.name))}>{t.details}</a>
                                                 </div>
                                               </li>
                                             ))}
@@ -451,16 +458,16 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
     </ol>
 
     <details class="egds-outline-relations" data-outline-relations-disclosure>
-      <summary>Capability 直接关系，共 {orderedCapabilityRelations.length} 条</summary>
+      <summary>{locale === 'en' ? `${orderedCapabilityRelations.length} direct capability connections` : `Capability 直接关系，共 ${orderedCapabilityRelations.length} 条`}</summary>
       <div>
-        <p>支持为有向作用，互补为无向关系。二者都不规定学习顺序。</p>
+        <p>{t.direction}</p>
         <ol>
           {orderedCapabilityRelations.map((relation) => (
             <li data-outline-relation={relation.id} data-relation-type={relation.type}>
-              <a href={sitePath(`capabilities/${relation.fromId}/`)}>{capabilitiesById.get(relation.fromId)?.name['zh-CN']}</a>
+              <a href={href(`capabilities/${relation.fromId}/`)}>{text(capabilitiesById.get(relation.fromId)?.name)}</a>
               <strong>{relationLabels[relation.type]}</strong>
-              <a href={sitePath(`capabilities/${relation.toId}/`)}>{capabilitiesById.get(relation.toId)?.name['zh-CN']}</a>
-              <span>{relation.summary['zh-CN']}</span>
+              <a href={href(`capabilities/${relation.toId}/`)}>{text(capabilitiesById.get(relation.toId)?.name)}</a>
+              <span>{text(relation.summary)}</span>
             </li>
           ))}
         </ol>
@@ -468,7 +475,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
     </details>
   </section>
 
-  <MapInspector
+  <MapInspector locale={locale}
     capabilities={capabilities}
     knowledgeTopics={knowledgeTopics}
     capabilityRelations={capabilityRelations}
@@ -490,6 +497,11 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
 </section>
 
 <script>
+  import { mapCopy } from '../i18n/mapCopy';
+  import { documentLocale, textFor } from '../i18n/ui';
+  const locale = documentLocale();
+  const t = mapCopy[locale];
+  const text = textFor(locale);
   import { buildEgdsMapLayout } from '../lib/map-geometry';
   import type { Catalog } from '../lib/catalog/validate';
 
@@ -597,7 +609,9 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         [countLabel, outlineCountLabel].forEach((label) => {
           if (!label) return;
           label.textContent = showFacts
-            ? `核心 ${counts.core}，重要 ${counts.important}，建议了解 ${counts.suggested}`
+            ? locale === 'en'
+              ? `Core ${counts.core} · Important ${counts.important} · Useful ${counts.suggested}`
+              : `核心 ${counts.core}，重要 ${counts.important}，建议了解 ${counts.suggested}`
             : '';
           label.hidden = !showFacts;
         });
@@ -686,7 +700,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         inspector.hidden = true;
         return;
       }
-      const kindLabel = kind === 'capability' ? '能力' : '知识议题';
+      const kindLabel = kind === 'capability' ? t.capability : t.topic;
       const directRelations = kind === 'capability'
         ? payload.capabilityRelations
           .filter(({ fromId, toId }) => fromId === id || toId === id)
@@ -701,8 +715,8 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
       const detailLink = inspector.querySelector<HTMLAnchorElement>('[data-map-inspector-detail]');
       const base = root.dataset.siteBase ?? '/';
       if (kindElement) kindElement.textContent = kindLabel;
-      if (nameElement) nameElement.textContent = entity.name['zh-CN'];
-      if (summaryElement) summaryElement.textContent = entity.summary['zh-CN'];
+      if (nameElement) nameElement.textContent = text(entity.name);
+      if (summaryElement) summaryElement.textContent = text(entity.summary);
       if (relationsElement) {
         relationsElement.replaceChildren(...directRelations.map((relation) => {
           const item = document.createElement('li');
@@ -710,7 +724,7 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
           const to = capabilityById.get(relation.toId);
           item.dataset.inspectorRelationId = relation.id;
           item.dataset.relationType = relation.type;
-          item.textContent = `${from?.name['zh-CN'] ?? relation.fromId} ${relation.type === 'supports' ? '支持' : '互补'} ${to?.name['zh-CN'] ?? relation.toId}：${relation.summary['zh-CN']}`;
+          item.textContent = `${text(from?.name) || relation.fromId} ${relation.type === 'supports' ? t.supports : t.complements} ${text(to?.name) || relation.toId}${locale === 'en' ? ' · ' : '：'}${text(relation.summary)}`;
           return item;
         }));
       }
@@ -850,8 +864,10 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         : undefined;
       if (status) {
         status.textContent = frameworkNode
-          ? `当前展开：${frameworkNode.name['zh-CN']}。同一时间只显示这一组条目。`
-          : '当前显示 EGDS 全貌。选择带数量的节点可展开具体能力与知识议题。';
+          ? locale === 'en'
+            ? `Showing ${text(frameworkNode.name)}. You can expand one group at a time.`
+            : `当前展开：${text(frameworkNode.name)}。同一时间只显示这一组条目。`
+          : t.overview;
       }
       syncCareerFrameworkFacts();
       renderInspector();
@@ -989,11 +1005,11 @@ const boxStyle = (box: { x: number; y: number; width: number; height: number }) 
         const label = element.querySelector<HTMLElement>('[data-role-label]');
         if (label) {
           label.textContent = projected?.priority === 'core'
-            ? '核心'
+            ? t.core
             : projected?.priority === 'important'
-              ? '重要'
+              ? t.important
               : projected?.priority === 'suggested'
-                ? '建议了解'
+                ? t.suggested
                 : '';
           label.hidden = !label.textContent;
         }

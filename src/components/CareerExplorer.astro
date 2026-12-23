@@ -2,7 +2,10 @@
 import CareerLensControl from './CareerLensControl.astro';
 import type { Catalog } from '../lib/catalog/validate';
 
+import type { Locale } from '../i18n/ui';
+
 interface Props {
+  locale?: Locale;
   capabilities: Catalog['capabilities'];
   roleProfiles: Catalog['roleProfiles'];
   resources: Catalog['resources'];

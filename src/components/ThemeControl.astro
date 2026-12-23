@@ -1,16 +1,23 @@
 ---
+import { ui, type Locale } from '../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
+const { locale = 'zh-CN' } = Astro.props;
+const t = ui[locale];
 ---
 
 <div class="theme-control" data-theme-control>
   <label for="theme-preference">
-    <span>外观</span>
+    <span>{t.theme}</span>
     <select id="theme-preference" name="theme" disabled>
-      <option value="system">系统</option>
-      <option value="light">浅色</option>
-      <option value="dark">深色</option>
+      <option value="system">{t.system}</option>
+      <option value="light">{t.light}</option>
+      <option value="dark">{t.dark}</option>
     </select>
   </label>
-  <noscript><p class="theme-control__note">启用 JavaScript 后可以保存外观偏好。</p></noscript>
+  <noscript><p class="theme-control__note">{t.themeNote}</p></noscript>
 </div>
 
 <script>

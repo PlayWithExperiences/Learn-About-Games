@@ -1,30 +1,35 @@
 ---
-import { sitePath } from '../lib/site-path';
-import { ui } from '../i18n/ui';
+import { pathsFor } from '../lib/site-path';
+import { ui, type Locale } from '../i18n/ui';
+import LanguageSwitcher from '../components/LanguageSwitcher.astro';
 import ThemeControl from '../components/ThemeControl.astro';
 import '../styles/global.css';
 
 interface Props {
+  locale?: Locale;
   title: string;
   description?: string;
 }
 
 const {
   title,
-  description = '一张公开、可修订的游戏知识与能力地图。',
+  locale = 'zh-CN',
+  description = ui[locale].description,
 } = Astro.props;
 
+const t = ui[locale];
+const path = pathsFor(locale);
 const navigation = [
-  { label: ui['zh-CN'].expertiseMap, href: sitePath('map/') },
-  { label: ui['zh-CN'].learningResources, href: sitePath('resources/') },
-  { label: ui['zh-CN'].innovationAtlas, href: sitePath('atlas/') },
-  { label: '院校与申请 ↗', href: 'https://playwithexperiences.github.io/Game-Program-Atlas/ecosystem.html' },
-  { label: ui['zh-CN'].about, href: sitePath('about/') },
+  { label: t.expertiseMap, href: path('map/') },
+  { label: t.learningResources, href: path('resources/') },
+  { label: t.innovationAtlas, href: path('atlas/') },
+  { label: t.programs, href: 'https://playwithexperiences.github.io/Game-Program-Atlas/ecosystem.html' },
+  { label: t.about, href: path('about/') },
 ];
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang={locale}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
@@ -43,14 +48,14 @@ const navigation = [
     <title>{title} | Learn About Games</title>
   </head>
   <body>
-    <a class="skip-link" href="#main-content">跳到主要内容</a>
+    <a class="skip-link" href="#main-content">{t.skip}</a>
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="brand" href={sitePath()} aria-label="Learn About Games 首页">
+        <a class="brand" href={path()} aria-label={t.home}>
           <span>Learn About Games</span>
           <small>by PlayWithExperiences</small>
         </a>
-        <nav class="site-nav site-nav--desktop" aria-label="主导航">
+        <nav class="site-nav site-nav--desktop" aria-label={t.navigation}>
           <ul>
             {navigation.map((item) => (
               <li><a href={item.href} rel={item.href.startsWith('https://') ? 'noreferrer' : undefined}>{item.label}</a></li>
@@ -58,18 +63,19 @@ const navigation = [
           </ul>
         </nav>
         <div class="site-header__tools">
-          <ThemeControl />
+          <LanguageSwitcher locale={locale} />
+          <ThemeControl locale={locale} />
+          <details class="site-nav__compact">
+            <summary>{t.navigation}</summary>
+            <nav class="site-nav" aria-label={t.navigation}>
+              <ul>
+                {navigation.map((item) => (
+                  <li><a href={item.href} rel={item.href.startsWith('https://') ? 'noreferrer' : undefined}>{item.label}</a></li>
+                ))}
+              </ul>
+            </nav>
+          </details>
         </div>
-        <details class="site-nav__compact">
-          <summary>主导航</summary>
-          <nav class="site-nav" aria-label="主导航">
-            <ul>
-              {navigation.map((item) => (
-                <li><a href={item.href} rel={item.href.startsWith('https://') ? 'noreferrer' : undefined}>{item.label}</a></li>
-              ))}
-            </ul>
-          </nav>
-        </details>
       </div>
     </header>
     <main id="main-content">
@@ -77,8 +83,8 @@ const navigation = [
     </main>
     <footer class="site-footer">
       <div class="page-shell site-footer__inner">
-        <p>一张公开、可修订的参考地图。参考不是标准。</p>
-        <a href={sitePath('project/readme/')}>项目说明</a>
+        <p>{t.footer}</p>
+        <a href={path('project/readme/')}>{t.readme}</a>
       </div>
     </footer>
   </body>

@@ -1,3 +1,5 @@
+import { gameFeel } from '../i18n/game-feel';
+import { defaultLocale, type Locale } from '../i18n/ui';
 import type { Catalog } from './catalog/validate';
 
 type Resource = Catalog['resources'][number];
@@ -38,8 +40,8 @@ export type LearningPathStageId =
 export type LearningPathStage = {
   id: LearningPathStageId;
   title: string;
-  egdsAction?: '感知' | '理解' | '归因' | '重构';
-  experienceLayer?: '体验形态' | '主观感受' | '感受诱因' | '设计杠杆';
+  egdsAction?: '感知' | '理解' | '归因' | '重构' | 'Perception' | 'Understanding' | 'Attribution' | 'Reconstruction';
+  experienceLayer?: '体验形态' | '主观感受' | '感受诱因' | '设计杠杆' | 'Experience form' | 'Subjective feelings' | 'Eliciting factors' | 'Design levers';
   goal: string;
   practice: string;
   deliverable: string;
@@ -328,7 +330,7 @@ function scoreResource(resource: Resource, definition: StageDefinition) {
   );
 }
 
-export function buildGameFeelLearningPath(resources: Resource[]): LearningPath {
+export function buildGameFeelLearningPath(resources: Resource[], locale: Locale = defaultLocale): LearningPath {
   const eligible = resources.filter(({ resourceTopicIds }) => resourceTopicIds.includes('game-feel-feedback'));
   const requestedCount = stageDefinitions.reduce((sum, stage) => sum + stage.resourceCount, 0);
 
@@ -353,6 +355,7 @@ export function buildGameFeelLearningPath(resources: Resource[]): LearningPath {
       practice: definition.practice,
       deliverable: definition.deliverable,
       exitCriteria: definition.exitCriteria,
+      ...(locale === 'en' && gameFeel.stages[definition.id]),
       resources: selected.map((resource) => {
         const classification = classifyResourceFocus(resource);
         if (classification.focusIds.length === 0) {
@@ -368,10 +371,12 @@ export function buildGameFeelLearningPath(resources: Resource[]): LearningPath {
 
   return {
     id: 'game-feel',
-    title: '手感与反馈成长路径',
-    summary: '把“好不好用”从模糊印象变成可观察、可解释、可试做和可复盘的设计过程。',
+    title: locale === 'en' ? gameFeel.title : '手感与反馈成长路径',
+    summary: locale === 'en' ? gameFeel.summary : '把“好不好用”从模糊印象变成可观察、可解释、可试做和可复盘的设计过程。',
     totalResourceCount: requestedCount,
-    focuses: learningPathFocuses,
+    focuses: learningPathFocuses.map((focus) =>
+      locale === 'en' ? { ...focus, ...gameFeel.focuses[focus.id] } : focus,
+    ),
     stages,
   };
 }

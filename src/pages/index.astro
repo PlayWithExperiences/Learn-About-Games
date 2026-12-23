@@ -1,45 +1,56 @@
 ---
+import { pages } from '../i18n/pages';
+import { type Locale } from '../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { loadCatalog } from '../lib/catalog/load';
-import { sitePath } from '../lib/site-path';
+import { pathsFor } from '../lib/site-path';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = pages[locale];
+const href = pathsFor(locale);
 const { egdsFrameworkNodes, capabilities, knowledgeTopics, capabilityRelations } = await loadCatalog();
 ---
 
-<BaseLayout title="游戏知识与能力地图">
+<BaseLayout locale={locale} title={t.homeTitle}>
   <section class="home-hero page-shell">
     <div class="home-hero__statement">
-      <p class="plain-label">游戏知识与能力导航</p>
-      <h1>先看见全貌，再决定下一步。</h1>
-      <p class="lede">Learn About Games 把分散的知识、能力与资源放回一张可以讨论和修订的地图。</p>
-      <p class="reference-note">参考不是标准。地图帮助你提问，不替你定义唯一道路。</p>
+      <p class="plain-label">{t.label}</p>
+      <h1>{t.heading}</h1>
+      <p class="lede">{t.intro}</p>
+      <p class="reference-note">{t.guidance}</p>
     </div>
 
-    <div class="journey-index" aria-label="探索入口">
-      <a href={sitePath('map/')} aria-labelledby="home-map-action" aria-describedby="home-map-description">
-        <span id="home-map-action">看全貌</span>
-        <p id="home-map-description">从 PlayWithExperiences 的 EGDS v0.3 认识游戏设计及相邻知识的整体轮廓；它是一种可讨论的视角，不是唯一答案。</p>
+    <div class="journey-index" aria-label={t.explore}>
+      <a href={href('map/')} aria-labelledby="home-map-action" aria-describedby="home-map-description">
+        <span id="home-map-action">{t.mapAction}</span>
+        <p id="home-map-description">{t.mapHint}</p>
       </a>
-      <a href={sitePath('map/#career-lenses')} aria-labelledby="home-careers-action" aria-describedby="home-careers-description">
-        <span id="home-careers-action">职业方向</span>
-        <p id="home-careers-description">用 AAA · Game Designer 参考画像理解一种生产语境。它不作个人评分，也不提供唯一答案。</p>
+      <a href={href('map/#career-lenses')} aria-labelledby="home-careers-action" aria-describedby="home-careers-description">
+        <span id="home-careers-action">{t.careers}</span>
+        <p id="home-careers-description">{t.careerHint}</p>
       </a>
-      <a href={sitePath('resources/')} aria-labelledby="home-resources-action" aria-describedby="home-resources-description">
-        <span id="home-resources-action">成长资源</span>
-        <p id="home-resources-description">按主题查找原视频、中文导读、信息图、思维导图和幻灯片。</p>
+      <a href={href('resources/')} aria-labelledby="home-resources-action" aria-describedby="home-resources-description">
+        <span id="home-resources-action">{t.resources}</span>
+        <p id="home-resources-description">{t.resourcesHint}</p>
       </a>
       <a href="https://playwithexperiences.github.io/Game-Program-Atlas/ecosystem.html" rel="noreferrer" aria-labelledby="home-ecosystem-action" aria-describedby="home-ecosystem-description">
-        <span id="home-ecosystem-action">院校与申请 ↗</span>
-        <p id="home-ecosystem-description">前往 Game Program Atlas，查找学习项目、申请信息与研究组织。</p>
+        <span id="home-ecosystem-action">{t.programs}</span>
+        <p id="home-ecosystem-description">{t.programsHint}</p>
       </a>
     </div>
   </section>
 
   <section class="home-map-preview page-shell" aria-labelledby="home-map-title">
     <div>
-      <h2 id="home-map-title">一张仍在生长的地图</h2>
-      <p>当前公开 {egdsFrameworkNodes.length} 个 EGDS 方法节点、{capabilities.length} 个能力与 {knowledgeTopics.length} 个知识议题，并用 {capabilityRelations.length} 条有明确含义的关系连接全图。</p>
+      <h2 id="home-map-title">{t.preview}</h2>
+      <p>{locale === 'en'
+        ? `Explore ${egdsFrameworkNodes.length} EGDS framework nodes, ${capabilities.length} capabilities and ${knowledgeTopics.length} knowledge topics. The map shows ${capabilityRelations.length} relationships between capabilities.`
+        : `当前公开 ${egdsFrameworkNodes.length} 个 EGDS 方法节点、${capabilities.length} 个能力与 ${knowledgeTopics.length} 个知识议题，并用 ${capabilityRelations.length} 条有明确含义的关系连接全图。`}</p>
     </div>
-    <a class="text-link" href={sitePath('map/')}>打开能力地图</a>
+    <a class="text-link" href={href('map/')}>{t.openMap}</a>
   </section>
 </BaseLayout>

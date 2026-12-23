@@ -1,12 +1,17 @@
 ---
+import { type Locale } from '../../i18n/ui';
 import { getCollection, render, type CollectionEntry } from 'astro:content';
 
+import { devlogTitle } from '../../i18n/documents';
+import { sitePath } from '../../lib/site-path';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 interface Props {
+  locale?: Locale;
   entry: CollectionEntry<'devlog'>;
 }
 
+const { locale = 'zh-CN' } = Astro.props;
 export async function getStaticPaths() {
   const entries = await getCollection('devlog');
 
@@ -20,8 +25,15 @@ const { entry } = Astro.props;
 const { Content } = await render(entry);
 ---
 
-<BaseLayout title="项目 Devlog">
+<BaseLayout locale={locale} title={locale === 'en' ? devlogTitle(entry.id) : '项目 Devlog'}>
   <article class="prose page-shell">
-    <Content />
+    {locale === 'en' ? (
+      <>
+        <a href={sitePath('devlog/', locale)}>← Development log</a>
+        <h1>{devlogTitle(entry.id)}</h1>
+        <p>{entry.id.slice(0, 10)} · Learn About Games</p>
+        <a href={sitePath(`devlog/${entry.id.replace(/\.md$/, '')}/`)} hreflang="zh-CN">Read the original article (Chinese)</a>
+      </>
+    ) : <Content />}
   </article>
 </BaseLayout>

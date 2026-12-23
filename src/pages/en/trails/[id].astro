@@ -1,0 +1,8 @@
+---
+import { sitePath } from '../../../lib/site-path';
+export async function getStaticPaths() {
+  return [{ params: { id: 'playtesting-foundations' } }];
+}
+
+return Astro.redirect(sitePath('resources/topics/playtesting/', 'en'), 301);
+---

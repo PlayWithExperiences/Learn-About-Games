@@ -1,0 +1,30 @@
+---
+import { ui, type Locale } from '../i18n/ui';
+import { switchLocalePath } from '../lib/site-path';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'zh-CN' } = Astro.props;
+---
+<nav class="language-switcher" aria-label={ui[locale].language}>
+  <a lang="zh-CN" hreflang="zh-CN" href={switchLocalePath(Astro.url.pathname, 'zh-CN')} aria-current={locale === 'zh-CN' ? 'page' : undefined}>中文</a>
+  <span aria-hidden="true">/</span>
+  <a lang="en" hreflang="en" href={switchLocalePath(Astro.url.pathname, 'en')} aria-current={locale === 'en' ? 'page' : undefined}>EN</a>
+</nav>
+
+<script>
+  // Static links work without JavaScript. Read the live URL when following
+  // a link so client-side filters and atlas selections survive a switch.
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('.language-switcher a')) {
+    const syncLocation = () => {
+      link.search = location.search;
+      link.hash = location.hash;
+    };
+    syncLocation();
+    link.addEventListener('focus', syncLocation);
+    link.addEventListener('pointerdown', syncLocation);
+    link.addEventListener('click', syncLocation);
+  }
+</script>

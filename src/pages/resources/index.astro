@@ -1,14 +1,22 @@
 ---
+import { resourcesCopy } from '../../i18n/resourcesCopy';
+import { type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import ResourceExplorer from '../../components/ResourceExplorer.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { loadCatalog } from '../../lib/catalog/load';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
 const catalog = await loadCatalog();
 ---
 
-<BaseLayout title="资源库" description="按可消费语言浏览具体游戏学习资源。">
+<BaseLayout locale={locale} title={t.title} description={t.meta}>
   <div class="page-shell resource-page">
-    <ResourceExplorer
+    <ResourceExplorer locale={locale}
       resources={catalog.resources}
       sources={catalog.sources}
       resourceTopics={catalog.resourceTopics}

@@ -1,3 +1,6 @@
+import { atlasNodeLabel, atlasTagLabel } from '../i18n/atlas';
+import { defaultLocale, type Locale } from '../i18n/ui';
+
 type TaggedAtlasEntity = {
   id: string;
   tags: readonly string[];
@@ -383,21 +386,23 @@ function normalizeAtlasSearchText(parts: Array<string | undefined>): string {
 export function buildAtlasNodeIndex(
   nodes: readonly AtlasNodeForIndex[],
   tags: readonly AtlasTagForIndex[],
+  locale: Locale = defaultLocale,
 ): AtlasIndexNode[] {
   const tagById = new Map(tags.map((tag) => [tag.id, tag]));
 
   return nodes.map((node) => ({
     id: node.id,
     startYear: node.startYear,
-    name: node.name['zh-CN'],
+    name: atlasNodeLabel(node, locale),
     searchText: normalizeAtlasSearchText([
       node.name['zh-CN'],
       node.name.en,
+      locale === 'en' ? atlasNodeLabel(node, locale) : undefined,
       node.summary['zh-CN'],
       node.summary.en,
       ...node.tags.flatMap((tagId) => {
         const tag = tagById.get(tagId);
-        return [tagId, tag?.name['zh-CN'], tag?.name.en];
+        return [tagId, tag?.name['zh-CN'], tag?.name.en, tag && locale === 'en' ? atlasTagLabel(tag, locale) : undefined];
       }),
     ]),
   }));
@@ -411,15 +416,12 @@ export function filterAtlasNodeIndex(
   return nodes.filter(({ searchText }) => searchText.includes(normalizedQuery));
 }
 
-const atlasNameCollator = new Intl.Collator(['zh-CN', 'en'], {
-  numeric: true,
-  sensitivity: 'base',
-});
-
 export function sortAtlasNodeIndex(
   nodes: readonly AtlasIndexNode[],
   order: 'time' | 'name',
+  locale: Locale = defaultLocale,
 ): AtlasIndexNode[] {
+  const atlasNameCollator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' });
   return [...nodes].sort((left, right) => {
     if (order === 'time') {
       return left.startYear - right.startYear

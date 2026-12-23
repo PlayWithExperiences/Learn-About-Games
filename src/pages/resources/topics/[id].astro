@@ -1,9 +1,23 @@
 ---
+import { resourcesCopy } from '../../../i18n/resourcesCopy';
+import { textFor, type Locale } from '../../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+  topic: Catalog['resourceTopics'][number];
+  catalog: Catalog;
+}
+import CatalogNote from '../../../components/CatalogNote.astro';
 import ResourceResults from '../../../components/ResourceResults.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import type { Catalog } from '../../../lib/catalog/validate';
 import { loadCatalog } from '../../../lib/catalog/load';
-import { sitePath } from '../../../lib/site-path';
+import { pathsFor } from '../../../lib/site-path';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const text = textFor(locale);
+const href = pathsFor(locale);
 export async function getStaticPaths() {
   const catalog = await loadCatalog();
   return catalog.resourceTopics.map((topic) => ({ params: { id: topic.id }, props: { topic, catalog } }));
@@ -13,19 +27,21 @@ const { topic, catalog } = Astro.props;
 const resources = catalog.resources.filter((resource) => resource.resourceTopicIds.includes(topic.id));
 ---
 
-<BaseLayout title={topic.title['zh-CN']} description={topic.summary['zh-CN']}>
+<BaseLayout locale={locale} title={text(topic.title)} description={locale === 'en' && !topic.summary.en ? `Browse resources on ${text(topic.title)}.` : text(topic.summary)}>
   <article class="page-shell resource-page topic-resource-page">
-    <nav class="breadcrumb" aria-label="面包屑">
-      <a href={sitePath('resources/')}>成长资源</a>
+    <nav class="breadcrumb" aria-label={t.breadcrumb}>
+      <a href={href('resources/')}>{t.library}</a>
       <span aria-hidden="true">/</span>
-      <span>资源主题</span>
+      <span>{t.topic}</span>
     </nav>
-    <p class="plain-label">无顺序资源主题</p>
-    <h1>{topic.title['zh-CN']}</h1>
-    <p class="lede">{topic.summary['zh-CN']}</p>
-    <a class="topic-resource-page__filter-link" href={`${sitePath('resources/')}?resourceTopic=${topic.id}`}>
-      在全部资源中继续筛选
+    <p class="plain-label">{t.unordered}</p>
+    <h1>{text(topic.title)}</h1>
+    {locale === 'en' && !topic.summary.en
+      ? <CatalogNote locale={locale} value={topic.summary} label="Chinese topic note" />
+      : <p class="lede">{text(topic.summary)}</p>}
+    <a class="topic-resource-page__filter-link" href={`${href('resources/')}?resourceTopic=${topic.id}`}>
+      {t.filter}
     </a>
-    <ResourceResults resources={resources} sources={catalog.sources} />
+    <ResourceResults locale={locale} resources={resources} sources={catalog.sources} />
   </article>
 </BaseLayout>

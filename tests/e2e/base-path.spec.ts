@@ -64,7 +64,10 @@ test('serves the static site and its visible internal links from the project bas
   await page.goto('./careers/');
   await expect(page).toHaveURL(/\/Learn-About-Games\/map\/#career-lenses$/);
 
-  const stylesheetHref = await page.locator('link[rel="stylesheet"]').first().getAttribute('href');
+  const stylesheetHref = await page
+    .locator(`link[rel="stylesheet"][href^="${projectBasePath}"]`)
+    .first()
+    .getAttribute('href');
   if (!stylesheetHref) {
     throw new Error('The homepage does not link to a built stylesheet.');
   }

@@ -1,0 +1,25 @@
+---
+import { textFor, type Locale } from '../i18n/ui';
+import type { Catalog } from '../lib/catalog/validate';
+import { formatMediaType, sourceLabel } from '../lib/resource-display';
+import ResourceNote from './ResourceNote.astro';
+
+interface Props {
+  locale?: Locale;
+  resources: Catalog['resources'];
+  sources: Catalog['sources'];
+}
+
+const { locale = 'zh-CN', resources, sources } = Astro.props;
+const text = textFor(locale);
+const byId = new Map(sources.map((source) => [source.id, sourceLabel(source, locale)]));
+---
+<ul class="compact-resource-list">
+  {resources.map((resource) => (
+    <li data-node-resource-id={resource.id}>
+      <a href={resource.canonicalUrl}><strong>{text(resource.title)}</strong></a>
+      <span>{byId.get(resource.sourceId)} · {formatMediaType(resource.mediaType, locale)}</span>
+      <ResourceNote locale={locale} resource={resource} compact />
+    </li>
+  ))}
+</ul>

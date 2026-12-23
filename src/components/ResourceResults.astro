@@ -1,20 +1,27 @@
 ---
+import { resourcesCopy } from '../i18n/resourcesCopy';
+import { textFor, type Locale } from '../i18n/ui';
 import type { Catalog } from '../lib/catalog/validate';
 import {
   formatAccessModel,
-  formatLanguage,
+  languageFormatter,
   formatMediaType,
   formatPresentationMode,
   formatRegionRestriction,
-  externalObservationCopy,
-  getResourceRelevanceDisplay,
+  englishObservationCopy,
+  externalObservationCopy as chineseObservationCopy,
+  observationLabel,
+  sourceLabel,
   formatSourceKind,
   formatVersionRelation,
 } from '../lib/resource-display';
+import ResourceNote from './ResourceNote.astro';
+import CatalogNote from './CatalogNote.astro';
 import { studyMaterials } from '../lib/study-materials';
-import { sitePath } from '../lib/site-path';
+import { pathsFor } from '../lib/site-path';
 
 interface Props {
+  locale?: Locale;
   resources: Catalog['resources'];
   sources: Catalog['sources'];
   showSources?: boolean;
@@ -22,7 +29,19 @@ interface Props {
   showHeading?: boolean;
 }
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const externalObservationCopy = locale === 'en' ? englishObservationCopy : chineseObservationCopy;
+const formatLanguage = languageFormatter(locale);
+const text = textFor(locale);
+const href = pathsFor(locale);
 const { resources, sources, showSources = false, showWorkItems = true, showHeading = true } = Astro.props;
+const studyFileLabels: Record<string, string> = {
+  '信息图': 'Infographic',
+  '思维导图': 'Mind map',
+  '幻灯片 PPTX': 'Slides (PPTX)',
+  PDF: 'PDF',
+};
 const workCountBySource = new Map(
   sources.map((source) => [
     source.id,
@@ -35,8 +54,8 @@ const workCountBySource = new Map(
   <section class="source-directory" aria-labelledby="source-directory-title">
     <div class="result-section-heading">
       <p class="plain-label">Source</p>
-      <h2 id="source-directory-title">发布者、创作者与资料站</h2>
-      <p>Source 是内容的发布实体；它不会与同一域名下的具体 Work Item 合并。</p>
+      <h2 id="source-directory-title">{t.publishers}</h2>
+      <p>{t.sourceNote}</p>
     </div>
     <div class="source-result-list">
       {sources.map((source) => (
@@ -47,14 +66,14 @@ const workCountBySource = new Map(
           data-source-id={source.id}
         >
           <div class="source-result__identity">
-            Source · {formatSourceKind(source.kind)}
+            Source · {formatSourceKind(source.kind, locale)}
           </div>
           <div class="source-result__main" data-source-row-main>
-            <h3><a href={sitePath(`sources/${source.id}/`)}>{source.name['zh-CN']}</a></h3>
-            <p>{source.summary['zh-CN']}</p>
+            <h3><a href={href(`sources/${source.id}/`)}>{sourceLabel(source, locale)}</a></h3>
+            <CatalogNote locale={locale} value={source.summary} label="Chinese source note" />
           </div>
           <dl class="source-result__facts" data-source-row-facts>
-            <div><dt>语言</dt><dd>{source.languages.map(formatLanguage).join('、')}</dd></div>
+            <div><dt>{t.languages}</dt><dd>{source.languages.map(formatLanguage).join(t.separator)}</dd></div>
             <div><dt>Work Item</dt><dd>{workCountBySource.get(source.id) ?? 0}</dd></div>
           </dl>
         </article>
@@ -68,7 +87,7 @@ const workCountBySource = new Map(
   {showHeading && (
     <div class="result-section-heading">
       <p class="plain-label">Work Item</p>
-      <h2 id="work-item-directory-title">可直接阅读、观看或收听的内容</h2>
+      <h2 id="work-item-directory-title">{t.directory}</h2>
       <p>{externalObservationCopy.directoryNote}</p>
     </div>
   )}
@@ -77,10 +96,6 @@ const workCountBySource = new Map(
     {resources.map((resource) => {
       const study = studyMaterials.get(resource.id);
       const source = sources.find(({ id }) => id === resource.sourceId);
-      const relevanceDisplay = getResourceRelevanceDisplay(
-        resource.summary['zh-CN'],
-        resource.whyRelevant?.['zh-CN'],
-      );
       const searchText = [
         resource.title['zh-CN'],
         resource.title.en,
@@ -90,6 +105,7 @@ const workCountBySource = new Map(
         resource.whyRelevant?.en,
         source?.name['zh-CN'],
         source?.name.en,
+        locale === 'en' && source && sourceLabel(source, locale),
       ].filter((value): value is string => Boolean(value)).join(' ');
       const languages = [...new Set([
         resource.originalLanguage,
@@ -114,72 +130,70 @@ const workCountBySource = new Map(
         >
           <div class="work-item-result__index" aria-hidden="true">Work Item</div>
           <div class="work-item-result__main" data-work-row-main>
-            <h3>{resource.title['zh-CN']}</h3>
-            {source && <p>Source：<a href={sitePath(`sources/${source.id}/`)}>{source.name['zh-CN']}</a></p>}
+            <h3>{text(resource.title)}</h3>
+            {source && <p>{locale === 'en' ? 'Source · ' : 'Source：'}<a href={href(`sources/${source.id}/`)}>{sourceLabel(source, locale)}</a></p>}
+            {locale === 'en' && <ResourceNote locale={locale} resource={resource} />}
             {study && (
               <div class="study-links">
+                {locale === 'en' ? <span>Chinese study companion</span> : (
                 <details class="study-guide">
                   <summary>中文导读</summary>
                   <div>
-                    <p>{resource.summary['zh-CN']}</p>
+                    <p>{text(resource.summary)}</p>
                     <small>导读来自本站资源目录。图表与幻灯片由 NotebookLM 辅助生成，请对照原视频核实。</small>
                   </div>
                 </details>
+                )}
                 {study.files.map((file) => (
-                  <a data-study-file href={file.href} target="_blank" rel="noopener noreferrer">{file.label}</a>
+                  <a data-study-file href={file.href} target="_blank" rel="noopener noreferrer">{locale === 'en' ? studyFileLabels[file.label] ?? file.label : file.label}</a>
                 ))}
               </div>
             )}
           </div>
           <dl class="work-item-result__facts" data-work-row-facts>
-            <div><dt>媒介</dt><dd>{formatMediaType(resource.mediaType)}</dd></div>
-            <div><dt>原始语言</dt><dd>{formatLanguage(resource.originalLanguage)}</dd></div>
-            <div><dt>可消费语言</dt><dd>{languages.map(formatLanguage).join('、')}</dd></div>
+            <div><dt>{t.media}</dt><dd>{formatMediaType(resource.mediaType, locale)}</dd></div>
+            <div><dt>{t.original}</dt><dd>{formatLanguage(resource.originalLanguage)}</dd></div>
+            <div><dt>{t.language}</dt><dd>{languages.map(formatLanguage).join(t.separator)}</dd></div>
           </dl>
           <div class="work-item-result__access" data-work-row-access>
-            <a class="work-item-result__canonical" href={resource.canonicalUrl}>打开资源原页</a>
+            <a class="work-item-result__canonical" href={resource.canonicalUrl}>{t.open}</a>
             {study && study.video !== resource.canonicalUrl && (
-              <a class="work-item-result__canonical" href={study.video} rel="noreferrer">观看原视频</a>
+              <a class="work-item-result__canonical" href={study.video} rel="noreferrer">{t.watch}</a>
             )}
-            <span>{accessModels.map(formatAccessModel).join('、')}</span>
+            <span>{accessModels.map((model) => formatAccessModel(model, locale)).join(t.separator)}</span>
           </div>
           <details class="work-item-result__more">
-            <summary>{resource.externalSignals?.length ? externalObservationCopy.disclosure : '查看访问版本'}</summary>
+            <summary>{resource.externalSignals?.length ? externalObservationCopy.disclosure : t.versions}</summary>
             <div class="work-item-result__more-body">
-              <ul class="access-version-list" aria-label={`${resource.title['zh-CN']} 的访问版本`}>
+              <ul class="access-version-list" aria-label={locale === 'en' ? `Versions of ${text(resource.title)}` : `${text(resource.title)} 的访问版本`}>
                 {resource.accessVersions.map((version) => (
                   <li>
                     <div class="access-version-list__facts">
                       <span>{formatLanguage(version.language)}</span>
-                      <span>{formatVersionRelation(version.versionRelation)}</span>
-                      <span>{formatPresentationMode(version.presentationMode)}</span>
-                      <span>{formatAccessModel(version.accessModel)}</span>
-                      <span>检查于 {version.checkedAt}</span>
+                      <span>{formatVersionRelation(version.versionRelation, locale)}</span>
+                      <span>{formatPresentationMode(version.presentationMode, locale)}</span>
+                      <span>{formatAccessModel(version.accessModel, locale)}</span>
+                      <span>{locale === 'en' ? 'Checked' : '检查于'} {version.checkedAt}</span>
                     </div>
-                    <a href={version.url}>访问此版本</a>
+                    <a href={version.url}>{t.visit}</a>
                     {version.regionRestrictions?.map((restriction) => (
-                      <p class="access-version-list__restriction">{formatRegionRestriction(restriction)}</p>
+                      <p class="access-version-list__restriction">{formatRegionRestriction(restriction, locale)}</p>
                     ))}
                   </li>
                 ))}
               </ul>
-              {relevanceDisplay.text && (
-                <p class="work-item-result__relevance">
-                  {relevanceDisplay.label && <strong>{relevanceDisplay.label}：</strong>}
-                  {relevanceDisplay.text}
-                </p>
-              )}
+              {locale !== 'en' && <ResourceNote locale={locale} resource={resource} />}
               {resource.externalSignals && resource.externalSignals.length > 0 && (
-                <section class="external-observations" aria-label={`${resource.title['zh-CN']} 的${externalObservationCopy.sectionTitle}`}>
+                <section class="external-observations" aria-label={locale === 'en' ? `External observations for ${text(resource.title)}` : `${text(resource.title)} 的${externalObservationCopy.sectionTitle}`}>
                   <h4>{externalObservationCopy.sectionTitle}</h4>
                   <ul>
                     {resource.externalSignals.map((signal) => (
                       <li data-external-observation>
                         <a href={signal.url}>
                           <span>{signal.provider}</span>
-                          <span>{signal.label}：{signal.value}</span>
-                          {signal.sampleSize && <span>样本：{signal.sampleSize}</span>}
-                          <span>观察于 {signal.observedAt}</span>
+                          <span>{observationLabel(signal.label, locale)}{t.colon}{signal.value}</span>
+                          {signal.sampleSize && <span>{t.sample}{signal.sampleSize}</span>}
+                          <span>{t.observed} {signal.observedAt}</span>
                         </a>
                       </li>
                     ))}

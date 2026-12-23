@@ -1,0 +1,67 @@
+import type { LearningPathFocus, LearningPathStage } from '../lib/learning-paths';
+
+export const gameFeel = {
+  title: 'Game feel and feedback',
+  summary: 'Turn a first impression of game feel into something you can observe, explain, prototype and review.',
+  focuses: {
+    all: { label: 'All', description: 'Show all six stages and their resources.' },
+    gameplay: { label: 'Gameplay and challenges', description: 'How rules, movement, pacing, space and challenges shape play.' },
+    narrative: { label: 'Narrative and expression', description: 'How stories, agency, characters and worlds convey feelings.' },
+    aesthetics: { label: 'Aesthetics', description: 'How images, sound, animation and camera work reinforce each other.' },
+    implementation: { label: 'Implementation', description: 'Prototypes, production, specifications, iteration and delivery constraints.' },
+    research: { label: 'Research and testing', description: 'Observation, player evidence, testing, perception and review.' },
+    integrated: { label: 'Across all three pillars', description: 'Resources that connect gameplay, narrative and aesthetics.' },
+  } satisfies Record<LearningPathFocus['id'], Pick<LearningPathFocus, 'label' | 'description'>>,
+  stages: {
+    observe: {
+      title: 'Observe and describe',
+      egdsAction: 'Perception',
+      experienceLayer: 'Experience form',
+      goal: 'Describe what an action feels like before trying to explain it through a setting.',
+      practice: 'Choose a familiar action. Record the input, delay, movement, feedback and physical sensation at a slow and a fast pace.',
+      deliverable: 'An observation sheet that traces input → action → feedback → feeling.',
+      exitCriteria: 'Describe what happened with precise verbs and timing. Explain what you mean by “responsive” or “slow.”',
+    },
+    understand: {
+      title: 'Understand the experience',
+      egdsAction: 'Understanding',
+      experienceLayer: 'Subjective feelings',
+      goal: 'Explore how perception, attention, emotion and audiovisual cues combine to give an action weight or responsiveness.',
+      practice: 'Make two versions of the feedback for one action. Record what players notice, what they expect and how their feelings change.',
+      deliverable: 'A table of hypotheses linking cues, expectations, feelings and observable evidence.',
+      exitCriteria: 'Connect a feeling to at least two observable cues and identify where the cues could conflict.',
+    },
+    deconstruct: {
+      title: 'Identify and test possible causes',
+      egdsAction: 'Attribution',
+      experienceLayer: 'Eliciting factors',
+      goal: 'Break the problem down into inputs, movement, timing, rules, pacing and feedback loops.',
+      practice: 'Isolate one variable at a time. Disable or replace a cue and check whether the problem persists.',
+      deliverable: 'A diagram of possible causes and a set of small, repeatable experiments.',
+      exitCriteria: 'Distinguish what players feel from possible causes and hypotheses that still need testing.',
+    },
+    reconstruct: {
+      title: 'Revise the design',
+      egdsAction: 'Reconstruction',
+      experienceLayer: 'Design levers',
+      goal: 'Choose a change you can prototype, compare and reverse.',
+      practice: 'Write separate hypotheses for input, movement, challenge, animation, sound and camera. Change one lever and compare two versions.',
+      deliverable: 'Versioned experiments with the expected and observed effects of each change.',
+      exitCriteria: 'Explain the feeling each change targets. Keep unsuccessful versions for comparison.',
+    },
+    integrate: {
+      title: 'Test the whole system',
+      goal: 'Check how a local adjustment fits the emotional arc, creative intent, pacing and team workflow.',
+      practice: 'Test the change in a complete sequence. Ask a collaborator to review it with the same observation sheet.',
+      deliverable: 'A one-page diagram of the effects on experience, expression and production decisions.',
+      exitCriteria: 'Explain when a local inconsistency can serve the wider experience.',
+    },
+    practice: {
+      title: 'Run a complete experiment',
+      goal: 'Document an experiment from observation and explanation to revision and review.',
+      practice: 'Pick an action in a project or prototype. Record a baseline, make a change, compare versions and review the result.',
+      deliverable: 'A shareable case study covering the problem, evidence, versions, results, limitations and next steps.',
+      exitCriteria: 'Give another designer enough detail to repeat your process and reach an independent conclusion.',
+    },
+  } satisfies Record<LearningPathStage['id'], Omit<LearningPathStage, 'id' | 'resources'>>,
+};

@@ -1,9 +1,13 @@
 ---
+import { resourcesCopy } from '../i18n/resourcesCopy';
+import { textFor, type Locale } from '../i18n/ui';
+import CatalogNote from './CatalogNote.astro';
 import ResourceResults from './ResourceResults.astro';
 import type { Catalog } from '../lib/catalog/validate';
-import { formatAccessModel, formatLanguage, formatMediaType } from '../lib/resource-display';
+import { formatAccessModel, languageFormatter, formatMediaType, sourceLabel } from '../lib/resource-display';
 
 interface Props {
+  locale?: Locale;
   resources: Catalog['resources'];
   sources: Catalog['sources'];
   resourceTopics: Catalog['resourceTopics'];
@@ -11,6 +15,10 @@ interface Props {
   capabilities: Catalog['capabilities'];
 }
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const formatLanguage = languageFormatter(locale);
+const text = textFor(locale);
 const { resources, sources, resourceTopics, knowledgeTopics, capabilities } = Astro.props;
 const languages = [...new Set(resources.flatMap((resource) => [
   resource.originalLanguage,
@@ -25,23 +33,23 @@ const accessModels = [...new Set(resources.flatMap(({ accessVersions }) =>
 <section class="resource-table" aria-labelledby="resource-table-title">
   <header class="resource-table__header">
     <div class="resource-table__heading result-section-heading">
-      <p class="plain-label">资源表</p>
-      <h2 id="resource-table-title">Work Item 资源表</h2>
-      <p>按资源主题展开；每条 Work Item 只在一个主题表中出现，可按需展开一个主题或展开全部表格。</p>
+      <p class="plain-label">{t.table}</p>
+      <h2 id="resource-table-title">{t.tableTitle}</h2>
+      <p>{t.grouping}</p>
     </div>
-    <div class="resource-table__toolbar" aria-label="资源表工具">
-      <p id="resource-result-count" role="status" aria-live="polite">共 {resources.length} 条 Work Item</p>
-      <div class="resource-table__controls" aria-label="资源表展示方式">
-        <button type="button" data-resource-table-control="expand" disabled>展开全表</button>
-        <button type="button" data-resource-table-control="collapse" disabled>全部收起</button>
+    <div class="resource-table__toolbar" aria-label={t.tools}>
+      <p id="resource-result-count" role="status" aria-live="polite">{t.total(resources.length)}</p>
+      <div class="resource-table__controls" aria-label={t.options}>
+        <button type="button" data-resource-table-control="expand" disabled>{t.expand}</button>
+        <button type="button" data-resource-table-control="collapse" disabled>{t.collapse}</button>
       </div>
       <label class="resource-search-field">
-        <span>搜索资源</span>
+        <span>{t.search}</span>
         <input
           type="search"
           name="q"
-          aria-label="搜索资源"
-          placeholder="标题、简介、来源……"
+          aria-label={t.search}
+          placeholder={t.placeholder}
           autocomplete="off"
           data-resource-search
           disabled
@@ -53,61 +61,63 @@ const accessModels = [...new Set(resources.flatMap(({ accessVersions }) =>
   <div class="resource-filter-panel resource-table__filters" data-resource-facts-panel>
     <div class="resource-filter-grid">
       <label>
-        <span>资源主题</span>
-        <select name="resourceTopic" aria-label="资源主题" data-resource-filter data-query-param="resourceTopic" disabled>
-          <option value="all">全部主题</option>
-          {resourceTopics.map((topic) => <option value={topic.id}>{topic.title['zh-CN']}</option>)}
+        <span>{t.topic}</span>
+        <select name="resourceTopic" aria-label={t.topic} data-resource-filter data-query-param="resourceTopic" disabled>
+          <option value="all">{t.allTopics}</option>
+          {resourceTopics.map((topic) => <option value={topic.id}>{text(topic.title)}</option>)}
         </select>
       </label>
       <label>
-        <span>知识主题</span>
-        <select name="knowledgeTopic" aria-label="知识主题" data-resource-filter data-query-param="knowledgeTopic" disabled>
-          <option value="all">全部知识主题</option>
-          {knowledgeTopics.map((topic) => <option value={topic.id}>{topic.name['zh-CN']}</option>)}
+        <span>{t.knowledge}</span>
+        <select name="knowledgeTopic" aria-label={t.knowledge} data-resource-filter data-query-param="knowledgeTopic" disabled>
+          <option value="all">{t.allKnowledge}</option>
+          {knowledgeTopics.map((topic) => <option value={topic.id}>{text(topic.name)}</option>)}
         </select>
       </label>
       <label>
-        <span>能力</span>
-        <select name="capability" aria-label="能力" data-resource-filter data-query-param="capability" disabled>
-          <option value="all">全部能力</option>
-          {capabilities.map((capability) => <option value={capability.id}>{capability.name['zh-CN']}</option>)}
+        <span>{t.capability}</span>
+        <select name="capability" aria-label={t.capability} data-resource-filter data-query-param="capability" disabled>
+          <option value="all">{t.allCapabilities}</option>
+          {capabilities.map((capability) => <option value={capability.id}>{text(capability.name)}</option>)}
         </select>
       </label>
       <label>
-        <span>可消费语言</span>
-        <select name="language" aria-label="可消费语言" data-resource-filter data-query-param="language" disabled>
-          <option value="all">全部语言</option>
+        <span>{t.language}</span>
+        <select name="language" aria-label={t.language} data-resource-filter data-query-param="language" disabled>
+          <option value="all">{t.allLanguages}</option>
           {languages.map((language) => <option value={language}>{formatLanguage(language)}</option>)}
         </select>
       </label>
       <label>
-        <span>媒介</span>
-        <select name="mediaType" aria-label="媒介" data-resource-filter data-query-param="mediaType" disabled>
-          <option value="all">全部媒介</option>
-          {mediaTypes.map((mediaType) => <option value={mediaType}>{formatMediaType(mediaType)}</option>)}
+        <span>{t.media}</span>
+        <select name="mediaType" aria-label={t.media} data-resource-filter data-query-param="mediaType" disabled>
+          <option value="all">{t.allMedia}</option>
+          {mediaTypes.map((mediaType) => <option value={mediaType}>{formatMediaType(mediaType, locale)}</option>)}
         </select>
       </label>
       <label>
-        <span>访问方式</span>
-        <select name="accessModel" aria-label="访问方式" data-resource-filter data-query-param="accessModel" disabled>
-          <option value="all">全部访问方式</option>
-          {accessModels.map((accessModel) => <option value={accessModel}>{formatAccessModel(accessModel)}</option>)}
+        <span>{t.access}</span>
+        <select name="accessModel" aria-label={t.access} data-resource-filter data-query-param="accessModel" disabled>
+          <option value="all">{t.allAccess}</option>
+          {accessModels.map((accessModel) => <option value={accessModel}>{formatAccessModel(accessModel, locale)}</option>)}
         </select>
       </label>
       <label>
         <span>Source</span>
         <select name="source" aria-label="Source" data-resource-filter data-query-param="source" disabled>
-          <option value="all">全部 Source</option>
-          {sources.map((source) => <option value={source.id}>{source.name['zh-CN']}</option>)}
+          <option value="all">{t.allSources}</option>
+          {sources.map((source) => <option value={source.id}>{sourceLabel(source, locale)}</option>)}
         </select>
       </label>
     </div>
     <noscript>
-      <p class="script-required-note">启用 JavaScript 后可以搜索、组合筛选或展开全部；当前可逐个展开 {resourceTopics.length} 个资源主题，全部 {resources.length} 条 Work Item 均可访问。</p>
+      <p class="script-required-note">{locale === 'en'
+        ? `Enable JavaScript to search, combine filters or expand all groups. All ${resources.length} resources are available in ${resourceTopics.length} topics.`
+        : `启用 JavaScript 后可以搜索、组合筛选或展开全部；当前可逐个展开 ${resourceTopics.length} 个资源主题，全部 ${resources.length} 条 Work Item 均可访问。`}</p>
     </noscript>
   </div>
 
-  <p class="resource-empty-state" hidden>没有同时符合这些事实条件的 Work Item。可以移除一个筛选条件再看。</p>
+  <p class="resource-empty-state" hidden>{t.empty}</p>
 
   <div class="resource-table__groups">
     {resourceTopics.map((topic) => {
@@ -116,13 +126,16 @@ const accessModels = [...new Set(resources.flatMap(({ accessVersions }) =>
       return (
         <details class="resource-table__group" data-resource-group={topic.id}>
           <summary>
-            <span class="resource-table__group-title">{topic.title['zh-CN']}</span>
-            <span class="resource-table__group-summary">{topic.summary['zh-CN']}</span>
+            <span class="resource-table__group-title">{text(topic.title)}</span>
+            {(locale !== 'en' || topic.summary.en) && <span class="resource-table__group-summary">{text(topic.summary)}</span>}
             <span class="resource-table__group-count" data-resource-group-matching-count>
-              {items.length} 条 Work Item
+              {t.count(items.length)}
             </span>
           </summary>
-          <ResourceResults resources={items} sources={sources} showHeading={false} />
+          {locale === 'en' && !topic.summary.en && (
+            <CatalogNote locale={locale} value={topic.summary} label="Chinese topic note" />
+          )}
+          <ResourceResults locale={locale} resources={items} sources={sources} showHeading={false} />
         </details>
       );
     })}

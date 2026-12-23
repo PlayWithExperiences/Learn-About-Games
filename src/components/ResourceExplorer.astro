@@ -1,10 +1,13 @@
 ---
+import { resourcesCopy } from '../i18n/resourcesCopy';
+import { textFor, type Locale } from '../i18n/ui';
 import ResourceTable from './ResourceTable.astro';
 import type { Catalog } from '../lib/catalog/validate';
 import { studyMaterials } from '../lib/study-materials';
-import { sitePath } from '../lib/site-path';
+import { pathsFor } from '../lib/site-path';
 
 interface Props {
+  locale?: Locale;
   resources: Catalog['resources'];
   sources: Catalog['sources'];
   resourceTopics: Catalog['resourceTopics'];
@@ -14,14 +17,18 @@ interface Props {
   lede?: string;
 }
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const text = textFor(locale);
+const href = pathsFor(locale);
 const {
   resources,
   sources,
   resourceTopics,
   knowledgeTopics,
   capabilities,
-  title = '按主题与事实浏览游戏学习资源',
-  lede = '先选主题，再用能力、语言、媒介、访问方式或 Source 缩小范围。',
+  title = t.explore,
+  lede = t.how,
 } = Astro.props;
 
 const chineseVersionResourceCount = resources.filter((resource) =>
@@ -31,46 +38,48 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 
 <section class="resource-explorer" aria-labelledby="resource-list-title">
   <header class="resource-explorer__intro">
-    <p class="plain-label">资源导航</p>
+    <p class="plain-label">{t.intro}</p>
     <h1 id="resource-list-title">{title}</h1>
     <p class="lede">{lede}</p>
     <p class="resource-language-note">
-      {resources.length} 条资源中，{chineseVersionResourceCount} 条提供中文版本。中文学习资料单独统计。
+      {locale === 'en'
+        ? `${chineseVersionResourceCount} of ${resources.length} resources have a Chinese version. Study companions are counted separately.`
+        : `${resources.length} 条资源中，${chineseVersionResourceCount} 条提供中文版本。中文学习资料单独统计。`}
     </p>
   </header>
 
-  <nav class="resource-subnav" aria-label="成长资源入口">
-    <a href={sitePath('resources/')} aria-current="page">资源表</a>
-    <a href={sitePath('resources/paths/game-feel/')}>学习路径</a>
-    <a href={sitePath('resources/sources/')}>来源</a>
+  <nav class="resource-subnav" aria-label={t.nav}>
+    <a href={href('resources/')} aria-current="page">{t.table}</a>
+    <a href={href('resources/paths/game-feel/')}>{t.path}</a>
+    <a href={href('resources/sources/')}>{t.sources}</a>
   </nav>
 
   <div class="study-filter">
     <label>
       <input type="checkbox" data-study-only disabled />
-      只看有中文学习资料的资源（{studyMaterials.size}）
+      {locale === 'en' ? `Only show resources with a Chinese study companion (${studyMaterials.size})` : `只看有中文学习资料的资源（${studyMaterials.size}）`}
     </label>
-    <span>信息图、思维导图和幻灯片由 NotebookLM 辅助生成，请以原视频为准。</span>
+    <span>{t.studyNote}</span>
   </div>
 
   <nav class="resource-topic-index" aria-labelledby="resource-topic-index-title">
     <div>
-      <p class="plain-label">主题入口</p>
-      <h2 id="resource-topic-index-title">{resourceTopics.length} 个无顺序资源主题</h2>
+      <p class="plain-label">{t.topics}</p>
+      <h2 id="resource-topic-index-title">{locale === 'en' ? `${resourceTopics.length} topics to explore in any order` : `${resourceTopics.length} 个无顺序资源主题`}</h2>
     </div>
     <div class="resource-topic-index__links">
       {resourceTopics.map((topic) => (
         <a
-          href={`${sitePath('resources/')}?resourceTopic=${topic.id}`}
+          href={`${href('resources/')}?resourceTopic=${topic.id}`}
           data-resource-topic-control
         >
-          {topic.title['zh-CN']}
+          {text(topic.title)}
         </a>
       ))}
     </div>
   </nav>
 
-  <ResourceTable
+  <ResourceTable locale={locale}
     resources={resources}
     sources={sources}
     resourceTopics={resourceTopics}
@@ -80,6 +89,10 @@ const chineseVersionResourceCount = resources.filter((resource) =>
 </section>
 
 <script>
+  import { resourcesCopy } from '../i18n/resourcesCopy';
+  import { documentLocale } from '../i18n/ui';
+  const locale = documentLocale();
+  const t = resourcesCopy[locale];
   const controls = Array.from(document.querySelectorAll<HTMLSelectElement>('[data-resource-filter]'));
   const studyOnly = document.querySelector<HTMLInputElement>('[data-study-only]');
   const searchInput = document.querySelector<HTMLInputElement>('[data-resource-search]');
@@ -151,12 +164,12 @@ const chineseVersionResourceCount = resources.filter((resource) =>
     for (const group of groups) {
       const matchingCount = group.querySelectorAll('[data-result-kind="work-item"]:not([hidden])').length;
       const count = group.querySelector<HTMLElement>('[data-resource-group-matching-count]');
-      if (count) count.textContent = `${matchingCount} 条 Work Item`;
+      if (count) count.textContent = t.count(matchingCount);
       group.hidden = filtersActive && matchingCount === 0;
       if (filtersActive) group.open = matchingCount > 0;
     }
 
-    resultCount.textContent = `共 ${visibleWorkItems.length} 条 Work Item`;
+    resultCount.textContent = t.total(visibleWorkItems.length);
     if (emptyState) emptyState.hidden = visibleWorkItems.length > 0;
   }
 

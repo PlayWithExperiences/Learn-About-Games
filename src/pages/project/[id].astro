@@ -1,13 +1,17 @@
 ---
+import { type Locale } from '../../i18n/ui';
 import { getCollection, type CollectionEntry } from 'astro:content';
 
+import { projectDocuments } from '../../i18n/documents';
 import ProjectDocContent from '../../components/ProjectDocContent.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
 interface Props {
+  locale?: Locale;
   entry: CollectionEntry<'projectDocs'>;
 }
 
+const { locale = 'zh-CN' } = Astro.props;
 export async function getStaticPaths() {
   const entries = await getCollection('projectDocs');
 
@@ -26,8 +30,11 @@ if (html === undefined) {
 }
 ---
 
-<BaseLayout title={title}>
+<BaseLayout locale={locale}
+  title={locale === 'en' ? projectDocuments[title.toLowerCase()].title : title}
+  description={locale === 'en' ? projectDocuments[title.toLowerCase()].summary : undefined}
+>
   <article class="prose page-shell">
-    <ProjectDocContent html={html} sourceFilePath={entry.filePath ?? entry.id} />
+    <ProjectDocContent locale={locale} id={title.toLowerCase()} html={html} sourceFilePath={entry.filePath ?? entry.id} />
   </article>
 </BaseLayout>

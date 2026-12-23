@@ -1,19 +1,32 @@
 ---
+import { historyCopy } from '../i18n/historyCopy';
+import { textFor, type Locale } from '../i18n/ui';
 import type { Catalog } from '../lib/catalog/validate';
-import { sitePath } from '../lib/site-path';
+import { atlasNodeLabel } from '../i18n/atlas';
+import CatalogNote from './CatalogNote.astro';
+import { atlasTagLabel, evidenceStatuses, historyKinds, relationTypes } from '../i18n/atlas';
+import { pathsFor } from '../lib/site-path';
 import {
-  historyEras,
-  historyTracks,
-  historyRoutes,
+  historyFor,
   trackFor,
   historyKindLabels,
   historyRelationLabels,
   historyStatusLabels,
 } from '../lib/innovation-history';
 interface Props {
+  locale?: Locale;
   catalog: Catalog;
 }
+const { locale = 'zh-CN' } = Astro.props;
+const t = historyCopy[locale];
+const href = pathsFor(locale);
 const { catalog } = Astro.props;
+const text = textFor(locale);
+const { eras: historyEras, tracks: historyTracks, routes: historyRoutes } = historyFor(locale);
+const kindLabels = locale === 'en' ? historyKinds : historyKindLabels;
+const relationLabels = locale === 'en' ? relationTypes : historyRelationLabels;
+const statusLabels = locale === 'en' ? evidenceStatuses : historyStatusLabels;
+const tags = new Map(catalog.atlasTags.map((tag) => [tag.id, atlasTagLabel(tag, locale)]));
 const nodes = [...catalog.atlasNodes].sort(
   (a, b) => a.startYear - b.startYear || a.id.localeCompare(b.id),
 );
@@ -31,86 +44,91 @@ const cellNodes = (track: string, start: number, end: number) =>
   );
 
 ---
-<section class="history" data-history data-history-network={sitePath('atlas/network/')} aria-label="游戏创新历史地图">
+<section class="history" data-history data-history-network={href('atlas/network/')} aria-label={t.map}>
   <header class="history-intro">
-    <div><p class="plain-label">游戏史 · 机制 · 品类交汇</p><h1>Game Innovation Atlas</h1><p class="history-lede">看见游戏如何一路变化。</p></div>
-    <p class="history-scope">{nodes[0].startYear}—{nodes.at(-1)?.startYear} · {nodes.length} 个历史对象<br/>横读年代，纵览不同发展脉络。点选一个作品或创新，追踪它的关系与来源。</p>
+    <div><p class="plain-label">{t.label}</p><h1>Game Innovation Atlas</h1><p class="history-lede">{t.intro}</p></div>
+    <p class="history-scope">{nodes[0].startYear}—{nodes.at(-1)?.startYear} · {nodes.length} {locale === 'en' ? 'entries' : '个历史对象'}<br/>{locale === 'en' ? 'Read across decades or compare territories. Select an entry to trace its connections and sources.' : '横读年代，纵览不同发展脉络。点选一个作品或创新，追踪它的关系与来源。'}</p>
   </header>
 
-  <nav class="history-readings" aria-label="历史阅读线索">
-    <div class="history-readings__label">从一个问题开始<span>比较阅读，非必经路线</span></div>
+  <nav class="history-readings" aria-label={t.readings}>
+    <div class="history-readings__label">{t.start}<span>{t.optional}</span></div>
     {historyRoutes.map((route,i)=><button type="button" data-history-route={route.id} aria-pressed="false" disabled><span>0{i+1}</span>{route.title}<span aria-hidden="true">↗</span></button>)}
   </nav>
   <div class="history-toolbar">
-    <label class="history-search">查找游戏或机制<input type="search" data-history-search placeholder="例如：Rogue、自由、空间…" disabled /></label>
-    <label>发展脉络<select data-history-track disabled><option value="">全部脉络</option>{historyTracks.map(t=><option value={t.id}>{t.title}</option>)}</select></label>
-    <button type="button" data-history-reset disabled>回到总览</button>
-    <a href="#history-catalog">年代目录 ↓</a>
+    <label class="history-search">{t.search}<input type="search" data-history-search placeholder={t.placeholder} disabled /></label>
+    <label>{t.track}<select data-history-track disabled><option value="">{t.all}</option>{historyTracks.map(t=><option value={t.id}>{t.title}</option>)}</select></label>
+    <button type="button" data-history-reset disabled>{t.reset}</button>
+    <a href="#history-catalog">{t.catalog}</a>
   </div>
-  <div class="history-search-results" data-history-results hidden aria-label="匹配对象"></div>
-  <p class="history-status" data-history-status role="status">全图 {nodes.length} 个历史对象 · {catalog.atlasRelations.length} 条关系。选择后显示相邻连线，全部对象保留原位。</p>
+  <div class="history-search-results" data-history-results hidden aria-label={t.results}></div>
+  <p class="history-status" data-history-status role="status">{t.status(nodes.length, catalog.atlasRelations.length)}</p>
   <div class="history-workspace">
     <div class="history-chart-section">
-      <div class="history-chart-note"><span>■ 作品 / 历史对象　▣ 桌面游戏　◆ 创新观察　▱ 类别形成</span><span>按年代分列；列内按版本年份排序，间距不代表时长</span></div>
-      <div class="history-scroll" tabindex="0" aria-label="历史总览，窄屏可左右滚动" data-history-scroll>
+      <div class="history-chart-note"><span>{t.key}</span><span>{t.columns}</span></div>
+      <div class="history-scroll" tabindex="0" aria-label={t.scroll} data-history-scroll>
         <div class="history-matrix" data-history-matrix>
-          <div class="history-axis"><span>发展脉络 / 年代</span>{historyEras.map(era=><div><strong>{era.label}</strong><small>{era.title}</small></div>)}</div>
+          <div class="history-axis"><span>{t.axis}</span>{historyEras.map(era=><div><strong>{era.label}</strong><small>{era.title}</small></div>)}</div>
           {historyTracks.map(track=><div class="history-track" data-history-row={track.id}>
             <div class="history-track-title"><strong>{track.title}</strong><small>{track.subtitle}</small></div>
             {historyEras.map(era=><div class="history-cell">
-              {cellNodes(track.id,era.start,era.end).map(node=><a href={`#atlas-node-detail-${node.id}`} class:list={['history-node',`history-node--${node.kind}`]} data-history-node={node.id} data-history-node-track={track.id} aria-label={`${node.startYear} ${node.name['zh-CN']}，${historyKindLabels[node.kind]}`}>
-                <time>{node.startYear}{node.endYear ? `–${node.endYear}` : ''}</time><span>{node.name['zh-CN']}</span>
+              {cellNodes(track.id,era.start,era.end).map(node=><a href={`#atlas-node-detail-${node.id}`} class:list={['history-node',`history-node--${node.kind}`]} data-history-node={node.id} data-history-node-track={track.id} aria-label={`${node.startYear} ${atlasNodeLabel(node, locale)}${locale === 'en' ? ', ' : '，'}${kindLabels[node.kind]}`}>
+                <time>{node.startYear}{node.endYear ? `–${node.endYear}` : ''}</time><span>{atlasNodeLabel(node, locale)}</span>
               </a>)}
             </div>)}
           </div>)}
           <svg class="history-connections" data-history-connections aria-hidden="true"><defs><marker id="history-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor" /></marker></defs><g data-history-lines></g></svg>
         </div>
       </div>
-      <p class="history-footnote">分区是阅读位置，不是排他品类。跨界作品只放一次，通过关系与标签连接其他脉络。空白表示当前未收录，不代表当时没有创新。</p>
+      <p class="history-footnote">{t.footnote}</p>
     </div>
     <aside class="history-inspector" data-history-inspector aria-labelledby="history-inspector-title" tabindex="-1">
-      <div class="history-inspector-head"><span class="plain-label">上下文与证据</span><button type="button" data-history-close hidden>关闭</button></div>
+      <div class="history-inspector-head"><span class="plain-label">{t.inspector}</span><button type="button" data-history-close hidden>{t.close}</button></div>
       <div data-history-inspector-content>
-        <h2 id="history-inspector-title">先看全貌，再追踪变化</h2>
-        <p>选择地图中的任一对象，这里会显示它做了什么、关系指向哪里，以及来源实际支持什么。</p>
-        <div class="history-reading-guide"><strong>如何读这张图</strong><p>横向比较同一脉络在不同时期的变化；纵向比较同一时期的不同尝试。</p><p>点选后，实线表示有向关系，虚线表示相似或推断等关系。具体类型、方向与证据状态在这里展开。</p></div>
-        <p class="history-coverage">当前覆盖到2024年，已补中文作品、卡牌、模拟与在线世界；仍是选择性历史。格斗和音乐路线较薄，模组、移动平台与2025年后的内容仍需补证。</p>
+        <h2 id="history-inspector-title">{t.guideTitle}</h2>
+        <p>{t.guideLead}</p>
+        <div class="history-reading-guide"><strong>{t.guide}</strong><p>{t.guideRows}</p><p>{t.guideLines}</p></div>
+        <p class="history-coverage">{t.coverage}</p>
       </div>
     </aside>
   </div>
-  <noscript><p>当前为静态总览。下面的年代目录包含全部对象、关系与来源；启用 JavaScript 后可搜索和在图旁追踪关系。</p></noscript>
+  <noscript><p>{t.noscript}</p></noscript>
 
-  <p class="history-coverage-note">当前日期实例覆盖到{nodes.at(-1)?.startYear}年，非完整游戏史。已加入掌机、手机、中文与近期作品；更多地区、早期前身及作品间关系仍待补证，比较路线不等于完整谱系。</p>
+  <p class="history-coverage-note">{locale === 'en'
+    ? `Examples extend through ${nodes.at(-1)?.startYear}. These comparisons cover selected games. Many regions, early predecessors and connections still need documentation.`
+    : `当前日期实例覆盖到${nodes.at(-1)?.startYear}年，非完整游戏史。已加入掌机、手机、中文与近期作品；更多地区、早期前身及作品间关系仍待补证，比较路线不等于完整谱系。`}</p>
   <section class="history-catalog" id="history-catalog" aria-labelledby="history-catalog-title">
-    <header><div><p class="plain-label">可追溯的历史对象</p><h2 id="history-catalog-title">年代目录与原始来源</h2></div><a href={sitePath('atlas/network/')}>打开精确年份坐标与完整证据网络 ↗</a></header>
-    <p>年份指向条目说明的版本：早期体验、资料片和重制版在详情注明，不统一视为最早发行日。创新观察不宣称机制首次发明；作品之间的直接影响需另有来源支持。</p>
+    <header><div><p class="plain-label">{t.entries}</p><h2 id="history-catalog-title">{t.chronology}</h2></div><a href={href('atlas/network/')}>{t.network}</a></header>
+    <p>{t.dates}</p>
     {historyEras.map(era=><details class="history-era" data-history-era>
-      <summary>{era.label} <span>{era.title}</span><small>{nodes.filter(n=>n.startYear>=era.start&&n.startYear<=era.end).length} 个对象</small></summary>
+      <summary>{era.label} <span>{era.title}</span><small>{nodes.filter(n=>n.startYear>=era.start&&n.startYear<=era.end).length} {locale === 'en' ? 'entries' : '个对象'}</small></summary>
       {nodes.filter(n=>n.startYear>=era.start&&n.startYear<=era.end).map(node=>(<details class="history-entry" id={`atlas-node-detail-${node.id}`} data-history-entry={node.id}>
-          <summary><time>{node.startYear}</time> {node.name['zh-CN']} <small>{historyKindLabels[node.kind]}</small></summary>
+          <summary><time>{node.startYear}</time> {atlasNodeLabel(node, locale)} <small>{kindLabels[node.kind]}</small></summary>
           <div data-history-entry-body>
-            <p class="plain-label">{node.startYear}{node.endYear?`–${node.endYear}`:''} · {historyKindLabels[node.kind]}</p>
-            <h2>{node.name['zh-CN']}</h2>
-            {node.name.en && node.name.en!==node.name['zh-CN'] && <p lang="en">{node.name.en}</p>}
-            <p>{node.summary['zh-CN']}</p>
-            {node.kind === 'innovation' && <p>此日期标记本图讨论的实例，不是该机制最早出现的年份。</p>}
-            {node.mechanism && <p><strong>机制变化：</strong>{node.mechanism['zh-CN']}</p>}
-            <p class="history-tags">{node.tags.map(id=>catalog.atlasTags.find(t=>t.id===id)?.name['zh-CN']??id).join(' · ')}</p>
-            <h3>关系 · {edgesFor(node.id).length}</h3>
-            {!edgesFor(node.id).length && <p>当前未收录与该对象相连的关系。来源支持作品锚点，尚不能证明它影响了其他作品。</p>}
+            <p class="plain-label">{node.startYear}{node.endYear?`–${node.endYear}`:''} · {kindLabels[node.kind]}</p>
+            <h2>{atlasNodeLabel(node, locale)}</h2>
+            {locale === 'zh-CN' && node.name.en && node.name.en !== text(node.name) && <p lang="en">{node.name.en}</p>}
+            {locale === 'en' && atlasNodeLabel(node, locale) !== text(node.name) && <p>Catalog name · <span lang="zh-CN">{text(node.name)}</span></p>}
+            <CatalogNote locale={locale} value={node.summary} label="Chinese catalog note" />
+            {node.kind === 'innovation' && <p>{t.dateNote}</p>}
+            {node.mechanism && (locale === 'en'
+              ? <CatalogNote locale={locale} value={node.mechanism} label="Mechanic changes (Chinese)" />
+              : <p><strong>机制变化：</strong>{text(node.mechanism)}</p>)}
+            <p class="history-tags">{node.tags.map(id=>tags.get(id) ?? id).join(' · ')}</p>
+            <h3>{locale === 'en' ? 'Relationships' : '关系'} · {edgesFor(node.id).length}</h3>
+            {!edgesFor(node.id).length && <p>{t.none}</p>}
             {edgesFor(node.id).map(edge=>{
               const from=nodeById.get(edge.fromId)!;const to=nodeById.get(edge.toId)!;
               return <article class="history-relation">
-                <p class="history-relation-type">{historyRelationLabels[edge.type]} · {historyStatusLabels[edge.status]}{edge.relationRole==='carrier'?' · 作品承载':edge.relationRole==='evolution'?(edge.directionality==='undirected'?' · 观察关联':' · 机制演变'):''}</p>
-                <p><a href={`#atlas-node-detail-${from.id}`} data-history-jump={from.id}>{from.name['zh-CN']}</a> {edge.directionality==='directed'?'→':'↔'} <a href={`#atlas-node-detail-${to.id}`} data-history-jump={to.id}>{to.name['zh-CN']}</a></p>
-                <p>{edge.summary['zh-CN']}</p>
-                {edge.directionalityNote&&<p>{edge.directionalityNote['zh-CN']}</p>}
-                {edge.chronologyExplanation&&<p>{edge.chronologyExplanation['zh-CN']}</p>}
-                <ul class="history-source-links">{edge.evidenceIds.map(id=>{const e=evidenceById.get(id)!;return <li><a href={e.url} target="_blank" rel="noreferrer">{e.sourceTitle} ↗</a><small>{e.boundedClaim['zh-CN']}</small></li>})}</ul>
+                <p class="history-relation-type">{relationLabels[edge.type]} · {statusLabels[edge.status]}{edge.relationRole==='carrier'?t.carrier:edge.relationRole==='evolution'?(edge.directionality==='undirected'?t.associated:t.evolution):''}</p>
+                <p><a href={`#atlas-node-detail-${from.id}`} data-history-jump={from.id}>{atlasNodeLabel(from, locale)}</a> {edge.directionality==='directed'?'→':'↔'} <a href={`#atlas-node-detail-${to.id}`} data-history-jump={to.id}>{atlasNodeLabel(to, locale)}</a></p>
+                <CatalogNote locale={locale} value={edge.summary} label="Relationship note (Chinese)" />
+                {edge.directionalityNote&&<CatalogNote locale={locale} value={edge.directionalityNote} label="Direction note (Chinese)" />}
+                {edge.chronologyExplanation&&<CatalogNote locale={locale} value={edge.chronologyExplanation} label="Chronology note (Chinese)" />}
+                <ul class="history-source-links">{edge.evidenceIds.map(id=>{const e=evidenceById.get(id)!;return <li><a href={e.url} target="_blank" rel="noreferrer">{locale === 'en' ? text(e.title) : e.sourceTitle} ↗</a>{locale === 'en' ? <CatalogNote locale={locale} value={e.boundedClaim} label="Evidence limits (Chinese)" /> : <small>{text(e.boundedClaim)}</small>}</li>})}</ul>
               </article>
             })}
-            <h3>对象来源</h3>
-            <ul class="history-source-links">{node.evidenceIds.map(id=>{const e=evidenceById.get(id)!;return <li><a href={e.url} target="_blank" rel="noreferrer">{e.sourceTitle} ↗</a><small>{e.institutionOrAuthor} · {e.originalLanguage} · 核查 {e.checkedAt}</small><p>{e.boundedClaim['zh-CN']}</p></li>})}</ul>
+            <h3>{t.sources}</h3>
+            <ul class="history-source-links">{node.evidenceIds.map(id=>{const e=evidenceById.get(id)!;return <li><a href={e.url} target="_blank" rel="noreferrer">{locale === 'en' ? text(e.title) : e.sourceTitle} ↗</a><small>{e.institutionOrAuthor} · {e.originalLanguage} · {locale === 'en' ? 'Checked' : '核查'} {e.checkedAt}</small><CatalogNote locale={locale} value={e.boundedClaim} label="Evidence limits (Chinese)" /></li>})}</ul>
           </div>
         </details>
       ))}
@@ -120,8 +138,14 @@ const cellNodes = (track: string, start: number, end: number) =>
 </section>
 
 <script>
+  import { historyCopy } from '../i18n/historyCopy';
+  import { documentLocale } from '../i18n/ui';
+  const locale = documentLocale();
+  const t = historyCopy[locale];
 import type { Catalog } from '../lib/catalog/validate';
-import { historyRoutes, historyNeighborhood } from '../lib/innovation-history';
+import { atlasNodeLabel } from '../i18n/atlas';
+import { historyFor, historyNeighborhood } from '../lib/innovation-history';
+const { routes: historyRoutes } = historyFor(locale);
 const root = document.querySelector<HTMLElement>('[data-history]');
 if (root) {
   const data = JSON.parse(
@@ -212,7 +236,7 @@ if (root) {
       const match =
         (!q ||
           normalize(
-            [n.name['zh-CN'], n.name.en, n.summary['zh-CN'], ...n.tags].join(
+            [n.name['zh-CN'], n.name.en, atlasNodeLabel(n, locale), n.summary['zh-CN'], n.summary.en, ...n.tags].join(
               ' ',
             ),
           ).includes(q)) &&
@@ -228,18 +252,18 @@ if (root) {
           const a = document.createElement('a');
           a.href = link.href;
           a.dataset.historyJump = n.id;
-          a.textContent = `${n.startYear} · ${n.name['zh-CN']}`;
+          a.textContent = `${n.startYear} · ${atlasNodeLabel(n, locale)}`;
           results.append(a);
         }
       }
     }
     status.textContent = selected
-      ? `${byId.get(selected)!.name['zh-CN']} · ${neighborhood!.edges.length} 条相邻关系。点击关系端点继续追踪。`
+      ? t.selected(atlasNodeLabel(byId.get(selected)!, locale), neighborhood!.edges.length)
       : route
-        ? `${route.title} · ${matches} 个比较对象，全部历史对象保留原位。`
+        ? t.route(route.title, matches)
         : q || track.value
-          ? `${matches} 个匹配对象 / 全图 ${data.nodes.length} 个；未匹配项保留原位。`
-          : `全图 ${data.nodes.length} 个历史对象 · ${data.relations.length} 条关系。选择后显示相邻连线，全部对象保留原位。`;
+          ? t.matches(matches, data.nodes.length)
+          : t.status(data.nodes.length, data.relations.length);
     root!
       .querySelectorAll<HTMLButtonElement>('[data-history-route]')
       .forEach((b) =>
@@ -340,7 +364,7 @@ if (root) {
         a.href = `#atlas-node-detail-${nodeId}`;
         a.dataset.historyJump = nodeId;
         a.className = 'history-route-stop';
-        a.textContent = `${n.startYear} · ${n.name['zh-CN']}`;
+        a.textContent = `${n.startYear} · ${atlasNodeLabel(n, locale)}`;
         content.append(a);
       }
       close.hidden = false;

@@ -1,10 +1,23 @@
 ---
+import { resourcesCopy } from '../../i18n/resourcesCopy';
+import { textFor, type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+  capability: Catalog['capabilities'][number];
+  catalog: Catalog;
+}
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import CapabilityProgress from '../../components/CapabilityProgress.astro';
+import type { Catalog } from '../../lib/catalog/validate';
 import { loadCatalog } from '../../lib/catalog/load';
-import { formatMediaType, getResourceRelevanceDisplay } from '../../lib/resource-display';
-import { sitePath } from '../../lib/site-path';
+import CompactResources from '../../components/CompactResources.astro';
+import { pathsFor } from '../../lib/site-path';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const text = textFor(locale);
+const href = pathsFor(locale);
 export async function getStaticPaths() {
   const catalog = await loadCatalog();
   return catalog.capabilities.map((capability) => ({
@@ -32,122 +45,102 @@ const complements = catalog.capabilityRelations.filter(
 );
 ---
 
-<BaseLayout title={capability.name['zh-CN']} description={capability.summary['zh-CN']}>
+<BaseLayout locale={locale} title={text(capability.name)} description={text(capability.summary)}>
   <article class="page-shell detail-page">
-    <nav class="breadcrumb" aria-label="面包屑">
-      <a href={sitePath('map/')}>能力地图</a>
+    <nav class="breadcrumb" aria-label={t.breadcrumb}>
+      <a href={href('map/')}>{t.map}</a>
       <span aria-hidden="true">/</span>
-      <a href={`${sitePath('map/')}#egds-${frameworkNode.id}`}>{frameworkNode.name['zh-CN']}</a>
+      <a href={`${href('map/')}#egds-${frameworkNode.id}`}>{text(frameworkNode.name)}</a>
       <span aria-hidden="true">/</span>
-      <span>能力</span>
+      <span>{t.capability}</span>
     </nav>
-    <p class="plain-label">能力</p>
-    <h1>{capability.name['zh-CN']}</h1>
-    <p class="lede">{capability.summary['zh-CN']}</p>
+    <p class="plain-label">{t.capability}</p>
+    <h1>{text(capability.name)}</h1>
+    <p class="lede">{text(capability.summary)}</p>
 
-    <CapabilityProgress capabilityId={capability.id} />
+    <CapabilityProgress locale={locale} capabilityId={capability.id} />
 
     <section aria-labelledby="relations-heading">
-      <h2 id="relations-heading">相邻关系</h2>
-      <p class="detail-section-note">支持关系说明经常有帮助的方向，不表示必修、先修或固定学习顺序。</p>
+      <h2 id="relations-heading">{t.connections}</h2>
+      <p class="detail-section-note">{t.connectionHint}</p>
       <div class="relation-detail-grid">
         <section aria-labelledby="outgoing-heading">
-          <h3 id="outgoing-heading">它支持</h3>
+          <h3 id="outgoing-heading">{t.supports}</h3>
           {outgoing.length > 0 ? (
             <ul>
               {outgoing.map((relation) => (
                 <li>
-                  <a href={sitePath(`capabilities/${relation.toId}/`)}>{capabilitiesById.get(relation.toId)?.name['zh-CN']}</a>
-                  <span>{relation.summary['zh-CN']}</span>
+                  <a href={href(`capabilities/${relation.toId}/`)}>{text(capabilitiesById.get(relation.toId)?.name)}</a>
+                  <span>{text(relation.summary)}</span>
                 </li>
               ))}
             </ul>
-          ) : <p>当前没有记录直接支持的能力。</p>}
+          ) : <p>{t.noneOut}</p>}
         </section>
         <section aria-labelledby="incoming-heading">
-          <h3 id="incoming-heading">受到支持</h3>
+          <h3 id="incoming-heading">{t.supported}</h3>
           {incoming.length > 0 ? (
             <ul>
               {incoming.map((relation) => (
                 <li>
-                  <a href={sitePath(`capabilities/${relation.fromId}/`)}>{capabilitiesById.get(relation.fromId)?.name['zh-CN']}</a>
-                  <span>{relation.summary['zh-CN']}</span>
+                  <a href={href(`capabilities/${relation.fromId}/`)}>{text(capabilitiesById.get(relation.fromId)?.name)}</a>
+                  <span>{text(relation.summary)}</span>
                 </li>
               ))}
             </ul>
-          ) : <p>当前没有记录直接支持它的能力。</p>}
+          ) : <p>{t.noneIn}</p>}
         </section>
         <section aria-labelledby="complements-heading">
-          <h3 id="complements-heading">互补</h3>
+          <h3 id="complements-heading">{t.complements}</h3>
           {complements.length > 0 ? (
             <ul>
               {complements.map((relation) => {
                 const otherId = relation.fromId === capability.id ? relation.toId : relation.fromId;
                 return (
                   <li>
-                    <a href={sitePath(`capabilities/${otherId}/`)}>{capabilitiesById.get(otherId)?.name['zh-CN']}</a>
-                    <span>{relation.summary['zh-CN']}</span>
+                    <a href={href(`capabilities/${otherId}/`)}>{text(capabilitiesById.get(otherId)?.name)}</a>
+                    <span>{text(relation.summary)}</span>
                   </li>
                 );
               })}
             </ul>
-          ) : <p>当前没有记录互补能力。</p>}
+          ) : <p>{t.noneComplement}</p>}
         </section>
       </div>
     </section>
 
     <section aria-labelledby="resource-topic-heading">
-      <h2 id="resource-topic-heading">相关主题资源</h2>
+      <h2 id="resource-topic-heading">{t.relatedTopics}</h2>
       <div class="detail-card-list">
         {resourceTopics.map((topic) => (
           <a
             class="detail-card"
-            href={`${sitePath('resources/')}?resourceTopic=${topic.id}`}
+            href={`${href('resources/')}?resourceTopic=${topic.id}`}
             data-node-resource-topic-id={topic.id}
           >
-            <span>主题资源集合</span>
-            <h3>{topic.title['zh-CN']}</h3>
-            <p>{topic.summary['zh-CN']}</p>
+            <span>{t.collection}</span>
+            <h3>{text(topic.title)}</h3>
+            <p>{locale === 'en' && !topic.summary.en ? 'Browse resources in this topic' : text(topic.summary)}</p>
           </a>
         ))}
-        {resourceTopics.length === 0 && <p>这个能力的主题资源仍在持续整理中。</p>}
+        {resourceTopics.length === 0 && <p>{t.noTopics}</p>}
       </div>
     </section>
 
     <section aria-labelledby="resource-heading" data-node-resources>
-      <h2 id="resource-heading">相关具体资源</h2>
-      <a class="text-link" href={`${sitePath('resources/')}?capability=${capability.id}`}>
-        在全部资源中继续筛选
+      <h2 id="resource-heading">{t.related}</h2>
+      <a class="text-link" href={`${href('resources/')}?capability=${capability.id}`}>
+        {t.filter}
       </a>
       {resources.length > 0 ? (
         <>
-          <p class="detail-section-note">这些 Work Item 与当前能力直接关联，按目录顺序列出。</p>
-          <ul class="compact-resource-list">
-            {resources.map((resource) => {
-              const source = catalog.sources.find(({ id }) => id === resource.sourceId);
-              const relevanceDisplay = getResourceRelevanceDisplay(
-                resource.summary['zh-CN'],
-                resource.whyRelevant?.['zh-CN'],
-              );
-              return (
-                <li data-node-resource-id={resource.id}>
-                  <a href={resource.canonicalUrl}><strong>{resource.title['zh-CN']}</strong></a>
-                  <span>{source?.name['zh-CN']} · {formatMediaType(resource.mediaType)}</span>
-                  {relevanceDisplay.text && (
-                    <p>
-                      {relevanceDisplay.label && <strong>{relevanceDisplay.label}：</strong>}
-                      {relevanceDisplay.text}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <p class="detail-section-note">{t.capabilityResources}</p>
+          <CompactResources locale={locale} resources={resources} sources={catalog.sources} />
         </>
       ) : (
         <p>
-          当前目录还没有与这个能力直接关联的 Work Item。
-          {' '}<a href={sitePath('project/contributing/')}>查看贡献指南</a>
+          {t.noneCapability}
+          {' '}<a href={href('project/contributing/')}>{t.contribute}</a>
         </p>
       )}
     </section>

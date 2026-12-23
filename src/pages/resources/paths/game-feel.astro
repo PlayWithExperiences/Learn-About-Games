@@ -1,15 +1,21 @@
 ---
+import { type Locale } from '../../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import LearningPath from '../../../components/LearningPath.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { loadCatalog } from '../../../lib/catalog/load';
 import { buildGameFeelLearningPath } from '../../../lib/learning-paths';
 
+const { locale = 'zh-CN' } = Astro.props;
 const catalog = await loadCatalog();
-const path = buildGameFeelLearningPath(catalog.resources);
+const path = buildGameFeelLearningPath(catalog.resources, locale);
 ---
 
-<BaseLayout title={path.title} description={path.summary}>
+<BaseLayout locale={locale} title={path.title} description={path.summary}>
   <div class="page-shell resource-page learning-path-page">
-    <LearningPath path={path} sources={catalog.sources} />
+    <LearningPath locale={locale} path={path} sources={catalog.sources} />
   </div>
 </BaseLayout>

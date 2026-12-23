@@ -155,7 +155,52 @@ a:hover {
 }
 
 .site-header__tools {
+  display: flex;
   flex: 0 0 auto;
+  align-items: center;
+  gap: 1rem;
+}
+
+.language-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.language-switcher a {
+  display: inline-grid;
+  min-width: 1.8rem;
+  min-height: 2.5rem;
+  place-items: center;
+  text-decoration: none;
+}
+
+.language-switcher a[aria-current],
+.language-switcher a:hover {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 0.35em;
+}
+
+@media (min-width: 761px) and (max-width: 1179px) {
+  .site-header__inner {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding-block: 0.5rem;
+  }
+
+  .site-nav--desktop {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .site-nav--desktop ul {
+    justify-content: space-between;
+  }
 }
 
 .theme-control label {
@@ -1625,6 +1670,10 @@ h2 {
   background: var(--surface);
 }
 
+:root[lang='en'] .map-relation-endpoint::after {
+  content: 'External';
+}
+
 .map-relation-endpoint::after {
   justify-self: end;
   color: var(--accent-strong);
@@ -2853,7 +2902,6 @@ h2 {
   background: var(--surface-strong);
   background-color: var(--surface-strong);
   opacity: 1;
-  backdrop-filter: none;
   isolation: isolate;
   box-shadow: var(--pwe-shadow-float);
   contain: paint;
@@ -3943,6 +3991,10 @@ h2 {
 
 .atlas-network-node[data-atlas-carrier] a {
   opacity: 0.84;
+}
+
+:root[lang='en'] .atlas-network-node[data-atlas-event] .atlas-network-node__type::before {
+  content: 'Event · ';
 }
 
 .atlas-network-node[data-atlas-event] .atlas-network-node__type::before {
@@ -5107,9 +5159,21 @@ h2 {
   }
 
   .site-header__tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.4rem 1rem;
     min-width: 0;
     grid-column: 1 / -1;
     grid-row: 2;
+  }
+
+  .site-header__tools .theme-control {
+    grid-area: 1 / 1;
+  }
+
+  .site-header__tools .language-switcher {
+    grid-area: 1 / 2;
+    align-self: end;
   }
 
   .site-nav--desktop {
@@ -5118,9 +5182,8 @@ h2 {
 
   .site-nav__compact {
     grid-column: 1 / -1;
-    grid-row: 3;
+    grid-row: 2;
     display: block;
-    margin-top: 0.65rem;
   }
 
   .site-nav__compact summary {

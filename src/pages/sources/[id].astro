@@ -1,14 +1,33 @@
 ---
+import { resourcesCopy } from '../../i18n/resourcesCopy';
+import { textFor, type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+  source: Catalog['sources'][number];
+  catalog: Catalog;
+}
+import CatalogNote from '../../components/CatalogNote.astro';
 import ResourceResults from '../../components/ResourceResults.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { Catalog } from '../../lib/catalog/validate';
 import { loadCatalog } from '../../lib/catalog/load';
 import {
-  externalObservationCopy,
-  formatLanguage,
+  englishObservationCopy,
+  externalObservationCopy as chineseObservationCopy,
+  observationLabel,
+  languageFormatter,
   formatSourceKind,
+  sourceLabel,
 } from '../../lib/resource-display';
-import { sitePath } from '../../lib/site-path';
+import { pathsFor } from '../../lib/site-path';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const externalObservationCopy = locale === 'en' ? englishObservationCopy : chineseObservationCopy;
+const formatLanguage = languageFormatter(locale);
+const text = textFor(locale);
+const href = pathsFor(locale);
 export async function getStaticPaths() {
   const catalog = await loadCatalog();
   return catalog.sources.map((source) => ({
@@ -18,27 +37,31 @@ export async function getStaticPaths() {
 }
 
 const { source, catalog } = Astro.props;
+const name = sourceLabel(source, locale);
 const resources = catalog.resources.filter(({ sourceId }) => sourceId === source.id);
 ---
 
-<BaseLayout title={source.name['zh-CN']} description={source.summary['zh-CN']}>
+<BaseLayout locale={locale} title={name} description={locale === 'en' && !source.summary.en ? `Browse learning resources from ${name}.` : text(source.summary)}>
   <article class="page-shell detail-page source-detail-page">
-    <nav class="breadcrumb" aria-label="面包屑">
-      <a href={sitePath('resources/')}>成长资源</a>
+    <nav class="breadcrumb" aria-label={t.breadcrumb}>
+      <a href={href('resources/')}>{t.library}</a>
       <span aria-hidden="true">/</span>
       <span>Source</span>
     </nav>
-    <p class="plain-label">Source · {formatSourceKind(source.kind)}</p>
-    <h1>{source.name['zh-CN']}</h1>
-    <p class="lede">{source.summary['zh-CN']}</p>
+    <p class="plain-label">Source · {formatSourceKind(source.kind, locale)}</p>
+    <h1>{name}</h1>
+    {name !== text(source.name) && <p>{text(source.name)}</p>}
+    {locale === 'en' && !source.summary.en
+      ? <CatalogNote locale={locale} value={source.summary} label="Chinese source note" />
+      : <p class="lede">{text(source.summary)}</p>}
 
     <dl class="source-detail-page__facts">
-      <div><dt>实体类型</dt><dd>{formatSourceKind(source.kind)}</dd></div>
-      <div><dt>内容语言</dt><dd>{source.languages.map(formatLanguage).join('、')}</dd></div>
-      <div><dt>收录 Work Item</dt><dd>{resources.length}</dd></div>
+      <div><dt>{t.kind}</dt><dd>{formatSourceKind(source.kind, locale)}</dd></div>
+      <div><dt>{t.contentLanguages}</dt><dd>{source.languages.map(formatLanguage).join(t.separator)}</dd></div>
+      <div><dt>{t.listed}</dt><dd>{resources.length}</dd></div>
     </dl>
 
-    <a class="source-detail-page__homepage" href={source.homepage}>访问 Source 主页</a>
+    <a class="source-detail-page__homepage" href={source.homepage}>{t.homepage}</a>
 
     {source.externalSignals && source.externalSignals.length > 0 && (
       <section class="source-detail-page__observations" aria-labelledby="source-observations-title">
@@ -49,9 +72,9 @@ const resources = catalog.resources.filter(({ sourceId }) => sourceId === source
             <li data-external-observation>
               <a href={signal.url}>
                 <span>{signal.provider}</span>
-                <span>{signal.label}：{signal.value}</span>
-                {signal.sampleSize && <span>样本：{signal.sampleSize}</span>}
-                <span>观察于 {signal.observedAt}</span>
+                <span>{observationLabel(signal.label, locale)}{t.colon}{signal.value}</span>
+                {signal.sampleSize && <span>{t.sample}{signal.sampleSize}</span>}
+                <span>{t.observed} {signal.observedAt}</span>
               </a>
             </li>
           ))}
@@ -59,6 +82,6 @@ const resources = catalog.resources.filter(({ sourceId }) => sourceId === source
       </section>
     )}
 
-    <ResourceResults resources={resources} sources={catalog.sources} />
+    <ResourceResults locale={locale} resources={resources} sources={catalog.sources} />
   </article>
 </BaseLayout>

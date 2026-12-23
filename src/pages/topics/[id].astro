@@ -1,9 +1,22 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { loadCatalog } from '../../lib/catalog/load';
-import { formatMediaType, getResourceRelevanceDisplay } from '../../lib/resource-display';
-import { sitePath } from '../../lib/site-path';
+import { resourcesCopy } from '../../i18n/resourcesCopy';
+import { textFor, type Locale } from '../../i18n/ui';
 
+interface Props {
+  locale?: Locale;
+  topic: Catalog['knowledgeTopics'][number];
+  catalog: Catalog;
+}
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import type { Catalog } from '../../lib/catalog/validate';
+import { loadCatalog } from '../../lib/catalog/load';
+import CompactResources from '../../components/CompactResources.astro';
+import { pathsFor } from '../../lib/site-path';
+
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const text = textFor(locale);
+const href = pathsFor(locale);
 export async function getStaticPaths() {
   const catalog = await loadCatalog();
   return catalog.knowledgeTopics.map((topic) => ({
@@ -20,68 +33,48 @@ const resourceTopics = catalog.resourceTopics.filter((entry) => entry.knowledgeT
 const resources = catalog.resources.filter((resource) => resource.knowledgeTopicIds.includes(topic.id));
 ---
 
-<BaseLayout title={topic.name['zh-CN']} description={topic.summary['zh-CN']}>
+<BaseLayout locale={locale} title={text(topic.name)} description={text(topic.summary)}>
   <article class="page-shell detail-page topic-detail-page">
-    <nav class="breadcrumb" aria-label="面包屑">
-      <a href={sitePath('map/')}>能力地图</a>
+    <nav class="breadcrumb" aria-label={t.breadcrumb}>
+      <a href={href('map/')}>{t.map}</a>
       <span aria-hidden="true">/</span>
-      <a href={`${sitePath('map/')}#egds-${frameworkNode.id}`}>{frameworkNode.name['zh-CN']}</a>
+      <a href={`${href('map/')}#egds-${frameworkNode.id}`}>{text(frameworkNode.name)}</a>
       <span aria-hidden="true">/</span>
-      <span>知识议题</span>
+      <span>{t.knowledgeTopic}</span>
     </nav>
-    <p class="plain-label">知识议题</p>
-    <h1>{topic.name['zh-CN']}</h1>
-    <p class="lede">{topic.summary['zh-CN']}</p>
+    <p class="plain-label">{t.knowledgeTopic}</p>
+    <h1>{text(topic.name)}</h1>
+    <p class="lede">{text(topic.summary)}</p>
 
     <section aria-labelledby="related-resources-heading" data-node-resources>
-      <h2 id="related-resources-heading">相关资源</h2>
+      <h2 id="related-resources-heading">{t.topicRelated}</h2>
       {resourceTopics.length > 0 && (
         <div class="detail-card-list">
           {resourceTopics.map((resourceTopic) => (
             <a
               class="detail-card"
-              href={`${sitePath('resources/')}?resourceTopic=${resourceTopic.id}`}
+              href={`${href('resources/')}?resourceTopic=${resourceTopic.id}`}
               data-node-resource-topic-id={resourceTopic.id}
             >
-              <span>主题资源集合</span>
-              <h3>{resourceTopic.title['zh-CN']}</h3>
-              <p>{resourceTopic.summary['zh-CN']}</p>
+              <span>{t.collection}</span>
+              <h3>{text(resourceTopic.title)}</h3>
+              <p>{locale === 'en' && !resourceTopic.summary.en ? 'Browse resources in this topic' : text(resourceTopic.summary)}</p>
             </a>
           ))}
         </div>
       )}
-      <a class="text-link" href={`${sitePath('resources/')}?knowledgeTopic=${topic.id}`}>
-        在全部资源中继续筛选
+      <a class="text-link" href={`${href('resources/')}?knowledgeTopic=${topic.id}`}>
+        {t.filter}
       </a>
       {resources.length > 0 ? (
         <>
-          <p class="detail-section-note">这些 Work Item 与当前知识议题直接关联，按目录顺序列出。</p>
-          <ul class="compact-resource-list">
-            {resources.map((resource) => {
-              const source = catalog.sources.find(({ id }) => id === resource.sourceId);
-              const relevanceDisplay = getResourceRelevanceDisplay(
-                resource.summary['zh-CN'],
-                resource.whyRelevant?.['zh-CN'],
-              );
-              return (
-                <li data-node-resource-id={resource.id}>
-                  <a href={resource.canonicalUrl}><strong>{resource.title['zh-CN']}</strong></a>
-                  <span>{source?.name['zh-CN']} · {formatMediaType(resource.mediaType)}</span>
-                  {relevanceDisplay.text && (
-                    <p>
-                      {relevanceDisplay.label && <strong>{relevanceDisplay.label}：</strong>}
-                      {relevanceDisplay.text}
-                    </p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <p class="detail-section-note">{t.topicResources}</p>
+          <CompactResources locale={locale} resources={resources} sources={catalog.sources} />
         </>
       ) : (
         <p>
-          当前目录还没有与这个知识议题直接关联的 Work Item。
-          {' '}<a href={sitePath('project/contributing/')}>查看贡献指南</a>
+          {t.noneTopic}
+          {' '}<a href={href('project/contributing/')}>{t.contribute}</a>
         </p>
       )}
     </section>

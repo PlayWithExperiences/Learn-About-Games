@@ -1,58 +1,70 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import { sitePath } from '../../lib/site-path';
+import { pages } from '../../i18n/pages';
+import { type Locale } from '../../i18n/ui';
 
+interface Props {
+  locale?: Locale;
+}
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { pathsFor } from '../../lib/site-path';
+
+const { locale = 'zh-CN' } = Astro.props;
+const t = pages[locale];
+const href = pathsFor(locale);
 const materials = [
   {
     title: 'Roadmap',
-    description: '公开项目当前方向与优先级，不把计划写成固定承诺。',
-    href: sitePath('project/roadmap/'),
+    description: t.roadmap,
+    href: href('project/roadmap/'),
   },
   {
     title: 'Changelog',
-    description: '已经发生的产品行为与发布记录。',
-    href: sitePath('project/changelog/'),
+    description: t.changelog,
+    href: href('project/changelog/'),
   },
   {
     title: 'Devlog',
-    description: '项目的重要设计、实现与发布决策。',
-    href: sitePath('devlog/'),
+    description: t.devlog,
+    href: href('devlog/'),
   },
   {
     title: 'Methodology',
-    description: '资料如何被组织、表述不确定性与保留依据。',
-    href: sitePath('project/methodology/'),
+    description: t.methodology,
+    href: href('project/methodology/'),
   },
   {
     title: 'Contributing',
-    description: '如何为这张公开、可修订的参考地图贡献内容。',
-    href: sitePath('project/contributing/'),
+    description: t.contributing,
+    href: href('project/contributing/'),
   },
   {
     title: 'README',
-    description: '仓库入口、项目背景与维护连续性资料。',
-    href: sitePath('project/readme/'),
+    description: t.readme,
+    href: href('project/readme/'),
   },
 ];
 ---
 
-<BaseLayout title="关于本项目" description="Learn About Games 的项目资料、方法与贡献入口。">
+<BaseLayout locale={locale} title={t.aboutTitle} description={t.aboutMeta}>
   <section class="about-page page-shell">
     <header class="about-page__intro">
-      <p class="plain-label">关于本项目</p>
-      <h1>关于本项目</h1>
-      <p class="lede">Learn About Games 是一张公开、可修订的游戏知识参考地图。它帮助学习者与实践者提出更好的问题，不提供职业认证、资源评分或唯一道路。</p>
+      <p class="plain-label">{locale === 'en' ? 'Haodong Liao · PlayWithExperiences' : t.aboutTitle}</p>
+      <h1>{t.aboutTitle}</h1>
+      <p class="lede">{t.aboutLead}</p>
+      {locale === 'en' && (
+        <p><strong>North Star</strong> · Create opportunities for myself and people like me to know ourselves better through games.</p>
+      )}
     </header>
 
     <section class="about-egds-entry" aria-labelledby="about-egds-entry-heading">
       <div>
-        <h2 id="about-egds-entry-heading">这张地图为什么从体验出发</h2>
-        <p>能力地图以 PlayWithExperiences 的 EGDS v0.3 为作者方法基础。独立页面系统说明当前模型、使用边界与历史来源。</p>
+        <h2 id="about-egds-entry-heading">{t.why}</h2>
+        <p>{t.whyBody}</p>
       </div>
-      <a class="text-link" href={sitePath('egds/')}>系统了解 EGDS</a>
+      <a class="text-link" href={href('egds/')}>{t.aboutEgds}</a>
     </section>
 
-    <nav class="about-materials" aria-label="项目资料">
+    <nav class="about-materials" aria-label={t.materials}>
       <ul>
         {materials.map((material) => {
           const labelId = `about-material-${material.title.toLowerCase()}-label`;

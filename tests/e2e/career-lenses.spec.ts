@@ -342,10 +342,21 @@ test('career and map bootstraps remain single owners when compiled modules run a
     });
   });
   await page.evaluate(async () => {
-    const script = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"]'))
-      .find((candidate) => !candidate.src && candidate.textContent?.includes('data-career-explorer'));
-    if (!script?.textContent) throw new Error('Missing compiled CareerExplorer module');
-    await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(script.textContent)}#${crypto.randomUUID()}`);
+    const scripts = Array.from(document.querySelectorAll<HTMLScriptElement>('script[type="module"]'));
+    const inlineScript = scripts.find(
+      (candidate) => !candidate.src && candidate.textContent?.includes('data-career-explorer'),
+    );
+    if (inlineScript?.textContent) {
+      await import(`data:text/javascript;charset=utf-8,${encodeURIComponent(inlineScript.textContent)}#${crypto.randomUUID()}`);
+      return;
+    }
+    const externalScript = scripts.find(
+      (candidate) => candidate.src && /Career(?:LensControl|Explorer)/i.test(candidate.src),
+    );
+    if (!externalScript?.src) throw new Error('Missing compiled CareerExplorer module');
+    const url = new URL(externalScript.src, location.href);
+    url.searchParams.set('reimport', crypto.randomUUID());
+    await import(url.href);
   });
 
   const profile = roleProfiles[0];

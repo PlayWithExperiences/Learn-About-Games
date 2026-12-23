@@ -1,21 +1,30 @@
 ---
+import { resourcesCopy } from '../../../i18n/resourcesCopy';
+import { type Locale } from '../../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import ResourceResults from '../../../components/ResourceResults.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import { loadCatalog } from '../../../lib/catalog/load';
-import { sitePath } from '../../../lib/site-path';
+import { pathsFor } from '../../../lib/site-path';
 
+const { locale = 'zh-CN' } = Astro.props;
+const t = resourcesCopy[locale];
+const href = pathsFor(locale);
 const catalog = await loadCatalog();
 ---
 
-<BaseLayout title="来源" description="浏览 Learn About Games 记录的发布者、创作者与资料站。">
+<BaseLayout locale={locale} title={t.sources} description={t.sourceMeta}>
   <article class="page-shell resource-page source-directory-page">
-    <nav class="resource-subnav" aria-label="成长资源入口">
-      <a href={sitePath('resources/')}>资源表</a>
-      <a href={sitePath('resources/sources/')} aria-current="page">来源</a>
+    <nav class="resource-subnav" aria-label={t.nav}>
+      <a href={href('resources/')}>{t.table}</a>
+      <a href={href('resources/sources/')} aria-current="page">{t.sources}</a>
     </nav>
-    <p class="plain-label">来源</p>
-    <h1>发布者、创作者与资料站</h1>
-    <p class="lede">Source 是发布实体，具体可消费内容仍以 Work Item 的形式保留在资源表中。</p>
-    <ResourceResults resources={catalog.resources} sources={catalog.sources} showSources showWorkItems={false} />
+    <p class="plain-label">{t.sources}</p>
+    <h1>{t.publishers}</h1>
+    <p class="lede">{t.sourceIntro}</p>
+    <ResourceResults locale={locale} resources={catalog.resources} sources={catalog.sources} showSources showWorkItems={false} />
   </article>
 </BaseLayout>

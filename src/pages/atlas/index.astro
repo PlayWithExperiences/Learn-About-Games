@@ -1,9 +1,17 @@
 ---
+import { pages } from '../../i18n/pages';
+import { type Locale } from '../../i18n/ui';
+
+interface Props {
+  locale?: Locale;
+}
 import InnovationHistory from '../../components/InnovationHistory.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { loadCatalog } from '../../lib/catalog/load';
+const { locale = 'zh-CN' } = Astro.props;
+const t = pages[locale];
 const catalog = await loadCatalog();
 ---
-<BaseLayout title="Game Innovation Atlas" description="横览游戏史的发展脉络，追踪作品、机制变化与跨品类创新的来源。">
-  <InnovationHistory catalog={catalog} />
+<BaseLayout locale={locale} title="Game Innovation Atlas" description={t.atlasDescription}>
+  <InnovationHistory locale={locale} catalog={catalog} />
 </BaseLayout>

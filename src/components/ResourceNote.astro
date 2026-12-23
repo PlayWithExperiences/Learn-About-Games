@@ -1,0 +1,30 @@
+---
+import type { Locale } from '../i18n/ui';
+import type { Catalog } from '../lib/catalog/validate';
+import { getResourceRelevanceDisplay } from '../lib/resource-display';
+import CatalogNote from './CatalogNote.astro';
+
+interface Props {
+  locale?: Locale;
+  resource: Catalog['resources'][number];
+  compact?: boolean;
+}
+
+const { locale = 'zh-CN', resource, compact = false } = Astro.props;
+const { summary, whyRelevant } = resource;
+const relevance = getResourceRelevanceDisplay(summary['zh-CN'], whyRelevant?.['zh-CN']);
+const distinct = whyRelevant && !relevance.label;
+---
+{locale === 'en' ? (
+  <>
+    <CatalogNote locale={locale} value={summary} secondary={distinct && !whyRelevant.en ? whyRelevant : undefined} />
+    {distinct && (summary.en || whyRelevant.en) && (
+      <CatalogNote locale={locale} value={whyRelevant} label="Chinese relevance note" />
+    )}
+  </>
+) : relevance.text && (
+  <p class={compact ? undefined : 'work-item-result__relevance'}>
+    {relevance.label && <strong>{relevance.label}：</strong>}
+    {relevance.text}
+  </p>
+)}

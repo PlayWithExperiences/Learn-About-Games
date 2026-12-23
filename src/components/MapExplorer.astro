@@ -2,7 +2,10 @@
 import CapabilityMap from './CapabilityMap.astro';
 import type { Catalog } from '../lib/catalog/validate';
 
+import type { Locale } from '../i18n/ui';
+
 interface Props {
+  locale?: Locale;
   egdsFrameworkNodes: Catalog['egdsFrameworkNodes'];
   egdsFrameworkRelations: Catalog['egdsFrameworkRelations'];
   capabilities: Catalog['capabilities'];
