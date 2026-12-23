@@ -59,7 +59,12 @@ def make_test_pptx(path: Path, payload_size: int = 60_000) -> bytes:
 def fake_public_drive_http(file_id: str, pptx_head: bytes = b"PK\x03\x04"):
     def _http(url, timeout=90, max_bytes=None):
         if "/file/d/" in url:
-            body = f'<html><meta property="og:title" content="slides.pptx"><div data-id="{file_id}" class="drive-viewer"></div></html>'.encode()
+            # Real public Drive viewer pages include a top-bar Sign-in URL in viewer config JSON.
+            body = (
+                f'<html><meta property="og:title" content="slides.pptx">'
+                f'<div data-id="{file_id}" class="drive-viewer"></div>'
+                f'<script>var signIn="https://accounts.google.com/ServiceLogin?service=wise";</script></html>'
+            ).encode()
             return 200, url, {"content-type": "text/html"}, body
         if "export=download" in url:
             return 200, "https://drive.usercontent.google.com/download?id=" + file_id, {"content-type": "application/octet-stream"}, pptx_head

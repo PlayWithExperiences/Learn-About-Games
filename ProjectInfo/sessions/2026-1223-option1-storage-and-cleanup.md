@@ -30,12 +30,18 @@
   - 二轮 `01a2a121-6fb7-7930-9e38-7cb102ae9b6a`：指出 5 项残余（含本机 `rclone v1.76.1 lsjson` 不存在时返回 `rc=3` + `[\n`、按交付记录绑定哈希、Drive pin 持久化顺序等），全部修复。
   - 三轮 `01a2a127-da79-74e2-b1f8-dd3dd43f240f` → 终轮 `01a2a12b-60a7-7b60-9dad-8c26e341043f`：收口最后 3 项边界修复，结论 **PASS (3/3)**。
 
-## 下一步
+## 实装与激活收口（2026-12-23 21:03 +0800）
 
-待今日 `batch-20261223T0740-scheduled` 结束后，由無涘在终端执行一次：
-
-```bash
-bash /Users/haodong/Documents/GitHub/Learn-About-Games/automation/setup-gdrive-storage.sh
-```
-
-在弹出的 Chrome 登录页点击允许 `drive.file` 授权即可自动完成端到端探针并启用 `storage-config.json`（次日 07:40 起自动生效）。
+- **解决 `rclone` 公共客户端 `403: rate_limit_exceeded`**：
+  - 在本人现有 Google Cloud 项目 `YoutubeKnowledge`（`youtubeknowledge-506305`）开启免费 `drive.googleapis.com`。
+  - 使用公开站点 `https://playwithexperiences.github.io/Learn-About-Games/` 与网域 `playwithexperiences.github.io` 补全品牌配置，将应用发布状态切换至 **正式版（In production）**，避免测试模式 7 天令牌过期。
+  - 创建专属桌面应用 OAuth 客户端 `LAG-Slides-Rclone`，将凭证写入 `~/.config/rclone/rclone.conf`（`0600`），并立即删除 `~/Downloads/` 临时 JSON。
+  - 升级 `setup-gdrive-storage.sh` 与 `artifact_storage.py`，支持直接导入桌面客户端 JSON、恢复中断授权与 `refresh_token` 校验（commit `2e9518b`）。
+- **实测探针发现并修复线上误报**：
+  - 首次真实 PPTX 探针上传并校验 MD5 成功后，发现 Google Drive 所有公开预览页源码内均含右上角登录按钮链接 `accounts.google.com/ServiceLogin`，触发原 `DENIED_MARKERS` 正文子串误报。
+  - 修复 `artifact_storage.py`：保留 `final_url` 严格域名/路径跳转校验与权限拒绝短语校验，移除正文 `ServiceLogin`/`v3/signin` 子串误判，并补充回归单测（47/47 通过）。
+- **最终上线验证（全部通过）**：
+  - `setup-gdrive-storage.sh` 全流程实测通过：公开目录 `Learn-About-Games-Slides`（`id=1DNLdnz70uWw1NfbGH0GUKhfa8WhgzRhr`）、真实 PPTX 探针上传 + MD5 一致 + 匿名 `HTTP 200` 预览与 `zip-bytes` 下载通过 + 探针文件已自动清理。
+  - 正式写入 `~/.local/state/learn-about-games/notebooklm-daily/storage-config.json`（`mode: "option1"`，`0600`）。
+  - `prune-delivered-notebooklm.py` 在 `option1` 激活态下只读预览返回 `issues: []`。
+  - 次日 07:40 起，新收集批次自动走「WebP 分卷 GitHub + Google Drive PPTX」零新增费用路径。

@@ -50,9 +50,10 @@ DRIVE_VIEW_URL_RE = re.compile(r"^https://drive\.google\.com/file/d/([A-Za-z0-9_
 SAFE_LOCAL_PROXY_RE = re.compile(r"^http://(?:127\.0\.0\.1|localhost):[0-9]{2,5}/?$")
 FILENAME_RE = re.compile(r"^[0-9]{12,18}(?:-[A-Za-z0-9_-]+)?\.(?:webp|png|pptx|pdf)$")
 PROXY_ENV_KEYS = ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")
+# Access-denied phrases on an unauthenticated Drive page.
+# Note: Do NOT match raw `accounts.google.com/ServiceLogin` in HTML body because every public
+# Google Drive viewer embeds a top-bar "Sign in" link; actual sign-in redirects are rejected via `final_url`.
 DENIED_MARKERS = (
-    b"accounts.google.com/servicelogin",
-    b"accounts.google.com/v3/signin",
     b"you need access",
     b"request access",
     b"need permission",
