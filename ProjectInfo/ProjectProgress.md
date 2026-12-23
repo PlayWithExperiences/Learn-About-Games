@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1336 收集端：图文 5+15、来源核对 4/5（1 条误复用待隔离）、视频阶段无候选（2026-12-23 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 5、failed 15**；5 份均推到 AI-Life-Mentor `origin/main` 并逐字节核对（5/5），合同复核 5/5、产物 15/15 与上传记录一致（PNG 2720×1530、导图宽 2664、展开深度 3 折叠 0；PPTX 12–14 页且均有中文页面）。**来源核对仅 4/5**：`youtube-WS82R3o2dts` 的 `import-source` 为 `reused=true`，复用了 12-20 `youtube-KbFs9ghIIEI` 失败尝试留下的另一个视频来源；其摘要/产物基于旧来源，摘要引用的不是 WS82 完整标题。已交付的 `notebooklm-resources/2026-1223-0854-design-fundamentals.json` 列为**待消费端 quarantine**，不计入可确认可用的 4 条；未改 ledger/已交付文件。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有 `ready` 视频记录 `venba-video-20261110.json`；基本批次结束后重开 headed Chrome，只读探针通过（1393 卡、187 张视频卡、420 来源、1 个可用「视频概览」控件），驱动 rc=0 仍 `no_candidate`，未领取、未生成、未耗视频额度。
+- **运行级事件**：19 次 claim 前 `studio-read` 阻断（rc=3、未耗 claim），重开 headed Chrome 后均恢复并补领（19/19）。共享 `run-notebooklm-batch.sh` 在 12:04–12:27 被并行编辑；12:24:39、12:38:29 两次驱动 bash 语法错误（rc=2），supervisor 重启后续跑；12:27 起 `storage_mode=legacy`。5 条 ready 均产生于 10:04 前（最后一条 10:04:00 ready）的原 legacy/PicGo 路径；本会话未改共享管线。
+- 失败 15 条全部在 `export`：导图导出 CDP 超时 12、导图层深仅 2 共 1 条（`lv3YqqWs0qU`）、演示文稿备用下载 CDP 超时 1 条（`Sco0iou_q1E`）、信息图 viewer 无 lh3 资产 1 条（`pUXS9snrZE4`）。均按 producer 记 failed，未自动重试。
+- 清理一次成功：99 份（35 份 artifact + 64 份 OCR 幻灯片 PNG）/ 401,248,256 allocated bytes，0 issues（回执 `retention-20261223T133350691410.json`）。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：① 是否隔离并重采 `youtube-WS82R3o2dts`（来源误复用，隔离前不能消费）；② 15 条 failed 是否授权重跑；③ 工作本 1393 卡 / 420 来源是否轮换或拆分，是否授权给 `title_matches` 增加 video ID 硬校验（共享管线，本轮未改）；④ 上轮 `youtube-7LU0h2mJEtc` 遗留待定。
+- 详情：`ProjectInfo/sessions/2026-1223-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261223T0740-scheduled/batch-report.json`。
+
 ## 1551 收集端：图文 18+2、视频阶段无候选；来源与产物核对 18/18（2026-12-22 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 18、failed 2**；18 份全部推到 AI-Life-Mentor `origin/main` 并逐条比对远端 blob 字节 sha256 一致（18/18），合同复核 18/18、独立来源核对 18/18 无问题（oEmbed 标题与导入/隔离来源一致；10 条导入占位 URL 随后正确解析）。思维导图「全部展开」深度 3–4、折叠 0；54/54 远端产物字节与 item runner 上传记录一致，18 份 PPTX 8–15 页且均有中文页面。
