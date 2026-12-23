@@ -47,6 +47,7 @@
 - 两个 catalog 条目的 `video_id` 不同，YouTube oEmbed 标题分别是 `Solving an Invisible Problem: Designing for Color-Blindness in Games`（KbFs9ghIIEI）和带 `GDC19 Flash Forward: ` 前缀的完整标题（WS82R3o2dts）。item runner 的 `title_matches` 把“目录标题包含较短来源标题”当作 affix 变体放行，因而没有拦住跨视频 ID 的复用。
 - 今日交付的摘要与边界通篇引用较短来源标题，未出现完整 catalog 标题；摘要与产物基于该**已存在的 KbFs 来源**，不能作为 WS82 的已核结果。独立核对判为 `source_attribution_ok=false`。
 - **处置**：沿用 2026-12-20 `youtube-7LU0h2mJEtc` 的先例，本会话不改写 producer ledger，不改写已经单条交付的 ready JSON；保留 5/5 的运输状态，但明确把 `notebooklm-resources/2026-1223-0854-design-fundamentals.json` 列为**待消费端 quarantine**，不计入可确认可用的 4 条。需本人决定是否隔离、是否重采；共享 `title_matches` 是否增加视频 ID/年份等硬校验另行授权，不在本轮修改。
+- **同日第二例复用（已失败、未交付）**：`youtube-lv3YqqWs0qU`（Pode, a Rose Painted Adventure）10:19:16 的 `import-source` 亦为 `reused=true`，复用了 12-22 已 ready 的 `youtube-ZLw6Mx5VgaM`（GDC19 Flash Forward: Pode, a Rose Painted Adventure，ready 08:52:03）留下的同名来源；两 ID 的 oEmbed 标题不同。该条在 `export` 因导图展开后深度 2（要求 ≥3）失败，没有产生 ready 或交付产物，不构成队列污染。20 次 claim 中有 2 次复用、18 次新导入，与来源面板 402→420（+18）一致。
 
 ## 失败条目（15 条，全部在 `export` 阶段）
 
