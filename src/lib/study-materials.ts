@@ -6,6 +6,7 @@ export type StudyEntry = {
   resource: string;
   video: string;
   revision: string;
+  image_repo?: string;
   infographic: string;
   mind_map: string;
   slide_deck: string;
@@ -13,9 +14,11 @@ export type StudyEntry = {
 };
 
 type Work = { id: string; canonicalUrl: string; accessVersions: { url: string }[] };
-const fields = new Set(['resource', 'video', 'revision', 'infographic', 'mind_map', 'slide_deck', 'slide_pdf']);
-const image = /^[0-9]{12,18}(?:-[A-Za-z0-9_-]+)?\.png$/;
+const fields = new Set(['resource', 'video', 'revision', 'image_repo', 'infographic', 'mind_map', 'slide_deck', 'slide_pdf']);
+const imageRepoRe = /^LAG-Images-\d{2,}$/;
+const image = /^[0-9]{12,18}(?:-[A-Za-z0-9_-]+)?\.(?:png|webp)$/;
 const deck = /^[0-9]{12,18}(?:-[A-Za-z0-9_-]+)?\.pptx$/;
+const driveDeck = /^gdrive:([A-Za-z0-9_-]{15,80})$/;
 const pdf = /^[0-9]{12,18}(?:-[A-Za-z0-9_-]+)?\.pdf$/;
 
 export function indexStudyMaterials(records: StudyEntry[], works: Work[]) {
@@ -31,22 +34,39 @@ export function indexStudyMaterials(records: StudyEntry[], works: Work[]) {
         result.has(row.resource) || videos.has(row.video)) {
       throw new Error(`Study materials must match one catalog video: ${row.resource}`);
     }
+    const imageRepo = row.image_repo ?? 'IMGStorage';
+    const isSharded = row.image_repo !== undefined;
+    const driveMatch = typeof row.slide_deck === 'string' ? driveDeck.exec(row.slide_deck) : null;
+    const deckOk = isSharded
+      ? Boolean(driveMatch)
+      : (typeof row.slide_deck === 'string' && (deck.test(row.slide_deck) || Boolean(driveMatch)));
     if (Object.entries(row).some(([k, v]) => !fields.has(k) || typeof v !== 'string') ||
+        (isSharded && !imageRepoRe.test(row.image_repo!)) ||
         !/^[a-f0-9]{40}$/.test(row.revision) || !image.test(row.infographic) || !image.test(row.mind_map) ||
-        !deck.test(row.slide_deck) || (row.slide_pdf !== undefined && !pdf.test(row.slide_pdf))) {
+        !deckOk || (row.slide_pdf !== undefined && (isSharded || !pdf.test(row.slide_pdf)))) {
       throw new Error(`Invalid study material: ${row.resource}`);
     }
-    function asset(label: string, name: string) {
-      if (names.has(name)) throw new Error(`Duplicate study file: ${name}`);
-      names.add(name);
-      return { label, href: `https://raw.githubusercontent.com/Medill-East/IMGStorage/${row.revision}/${name}` };
+    function githubAsset(label: string, repo: string, name: string) {
+      const key = `${repo}:${name}`;
+      if (names.has(key)) throw new Error(`Duplicate study file: ${key}`);
+      names.add(key);
+      return { label, href: `https://raw.githubusercontent.com/Medill-East/${repo}/${row.revision}/${name}` };
+    }
+    function deckAsset(label: string, value: string) {
+      if (driveMatch) {
+        const key = value;
+        if (names.has(key)) throw new Error(`Duplicate study file: ${key}`);
+        names.add(key);
+        return { label, href: `https://drive.google.com/file/d/${driveMatch[1]}/view` };
+      }
+      return githubAsset(label, 'IMGStorage', value);
     }
     const files = [
-      asset('信息图', row.infographic),
-      asset('思维导图', row.mind_map),
-      asset('幻灯片 PPTX', row.slide_deck),
+      githubAsset('信息图', imageRepo, row.infographic),
+      githubAsset('思维导图', imageRepo, row.mind_map),
+      deckAsset('幻灯片 PPTX', row.slide_deck),
     ];
-    if (row.slide_pdf) files.push(asset('PDF', row.slide_pdf));
+    if (row.slide_pdf) files.push(githubAsset('PDF', 'IMGStorage', row.slide_pdf));
     videos.add(row.video);
     result.set(row.resource, { video, files });
   }

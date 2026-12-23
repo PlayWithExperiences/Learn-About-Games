@@ -112,7 +112,27 @@ STOP_AFTER_REPEATED_FAILS="${LAG_STOP_AFTER_REPEATED_FAILS:-3}"
 fail_stage=""
 fail_streak=0
 
-echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY stop_after_repeated_fails=$STOP_AFTER_REPEATED_FAILS"
+# Snapshot storage mode once per batch so activating Option 1 mid-batch never mixes storage backends.
+if [[ -z "${LAG_STORAGE_MODE:-}" ]]; then
+  if ! LAG_STORAGE_MODE="$(python3 - "$ROOT" "$STATE_DIR" <<'PYMODE'
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(sys.argv[1]) / "automation"))
+import artifact_storage
+print(artifact_storage.load_storage_config(Path(sys.argv[2]))["mode"])
+PYMODE
+)"; then
+    echo "BATCH_STOP storage_config_error"
+    exit 2
+  fi
+fi
+if [[ "$LAG_STORAGE_MODE" != "legacy" && "$LAG_STORAGE_MODE" != "option1" ]]; then
+  echo "BATCH_STOP storage_config_invalid mode=$LAG_STORAGE_MODE"
+  exit 2
+fi
+export LAG_STORAGE_MODE
+
+echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_every=$RESTART_EVERY stop_after_repeated_fails=$STOP_AFTER_REPEATED_FAILS storage_mode=$LAG_STORAGE_MODE"
 
 cp_mode="$(control_plane_mode)"
 if [[ "$cp_mode" == "paused" || "$cp_mode" == "quiet" ]]; then

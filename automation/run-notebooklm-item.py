@@ -31,6 +31,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT / "automation"))
+import artifact_storage  # noqa: E402
 import notebooklm_producer as producer  # noqa: E402  (single source of truth for candidates)
 BROWSER = ROOT / "automation" / "browser"
 CATALOG = ROOT / "src" / "data" / "resources.json"
@@ -738,6 +740,7 @@ def verify_remote(url: str, local: Path) -> dict:
         "remote_bytes": len(remote),
         "local_bytes": len(local_bytes),
         "sha256_match": hashlib.sha256(remote).hexdigest() == hashlib.sha256(local_bytes).hexdigest(),
+        "git_blob": hashlib.sha1(f"blob {len(local_bytes)}\0".encode() + local_bytes).hexdigest(),
     }
 
 
@@ -1177,21 +1180,42 @@ def main() -> int:
 
         # 7) upload + readback
         stage = "upload"
-        contract = {"infographic": "infographic.png", "mindmap": "mindmap.png", "slides": "slides.pptx"}
-        for kind, p in files.items():
-            ts = stamp()
-            staged = item.artifacts_dir / f"{ts}-{topic}-{contract[kind]}"
-            shutil.copy(p, staged)
-            url = picgo_upload(staged)
-            check = verify_remote(url, staged)
-            if not check["sha256_match"]:
-                raise StageError(f"{kind} remote readback mismatch: {check}", stage)
-            item.uploads[kind] = {"url": url, "local": staged.name, "bytes": staged.stat().st_size, **check}
-            item.note(f"upload-{kind}", item.uploads[kind])
-            time.sleep(1)
+        storage_cfg = artifact_storage.load_storage_config(state)
+        if storage_cfg["mode"] == "option1":
+            try:
+                uploaded = artifact_storage.upload_option1_artifacts(
+                    files,
+                    topic=topic,
+                    artifacts_dir=item.artifacts_dir,
+                    config=storage_cfg,
+                    stamp_fn=stamp,
+                )
+            except artifact_storage.StorageError as exc:
+                raise StageError(str(exc), stage) from exc
+            for kind, info in uploaded.items():
+                item.uploads[kind] = info
+                item.note(f"upload-{kind}", info)
+        else:
+            contract = {"infographic": "infographic.png", "mindmap": "mindmap.png", "slides": "slides.pptx"}
+            for kind, p in files.items():
+                ts = stamp()
+                staged = item.artifacts_dir / f"{ts}-{topic}-{contract[kind]}"
+                shutil.copy(p, staged)
+                url = picgo_upload(staged)
+                check = verify_remote(url, staged)
+                if not check["sha256_match"]:
+                    raise StageError(f"{kind} remote readback mismatch: {check}", stage)
+                item.uploads[kind] = {"url": url, "local": staged.name, "bytes": staged.stat().st_size, **check}
+                item.note(f"upload-{kind}", item.uploads[kind])
+                time.sleep(1)
 
         # 8) publish ready
         stage = "publish"
+        upload_note = (
+            "信息图与思维导图经 sharp 转 WebP 上传至 GitHub 分卷图床并回读 sha256；演示文稿 PPTX 上传至 Google Drive 公开文件夹并核验 MD5 与公开预览链接。"
+            if storage_cfg["mode"] == "option1"
+            else "三件均经 PicGo 上传并回读 sha256 校验。"
+        )
         result = {
             "title": title,
             "topic": topic,
@@ -1199,10 +1223,10 @@ def main() -> int:
             "boundary": "来源边界：\n" + boundary,
             "source": {"url": source_url, "label": f"YouTube · {title}"},
             "artifacts": {
-                "infographic": {"label": "中文简体横向手绘信息图（详细）", "url": item.uploads["infographic"]["url"]},
-                "mind_map": {"label": "中文简体完整思维导图（查看器内全部展开）", "url": item.uploads["mindmap"]["url"],
+                "infographic": {"label": "中文简体横向手绘信息图（详细）", **artifact_storage.artifact_fields_from_upload("infographic", item.uploads["infographic"])},
+                "mind_map": {"label": "中文简体完整思维导图（查看器内全部展开）", **artifact_storage.artifact_fields_from_upload("mindmap", item.uploads["mindmap"]),
                              "expansion_verification": item.mindmap_verification},
-                "slide_deck": {"label": "中文简体详细演示文稿（PPTX）", "url": item.uploads["slides"]["url"]},
+                "slide_deck": {"label": "中文简体详细演示文稿（PPTX）", **artifact_storage.artifact_fields_from_upload("slides", item.uploads["slides"])},
             },
             "notebook_url": NOTEBOOK_URL,
             "export_note": ("信息图：CDP Fetch 流式取回 lh3 原始字节（asset-capture.cjs）；思维导图：viewer 内 Expand all nodes "
@@ -1210,7 +1234,7 @@ def main() -> int:
                             + ("页面网络栈取回原始 PPTX（nblm-capture-deck.cjs，浏览器的下载控件在本机不可靠）"
                                if item.deck_route == "page-asset-capture"
                                else "viewer ⋮ 下载 PPTX（页面资产路径不可用时的回退）")
-                            + "。三件均经 PicGo 上传并回读 sha256 校验。"),
+                            + "。" + upload_note),
         }
         result_path = item.dir / "result.json"
         result_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
