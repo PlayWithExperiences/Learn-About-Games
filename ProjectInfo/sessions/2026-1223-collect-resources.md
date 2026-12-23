@@ -21,12 +21,12 @@
 
 - `supervise.sh` 在本机后台运行 20 次 `run-notebooklm-batch.sh 20` 调用，共 20 次 claim（全部当日限额）。运行日志共 20 个 `BATCH_START` 段，其中两段因共享脚本被并行编辑时出现 bash 语法错误而没有 `BATCH_END`；两段都保留了完整 claim 和结果证据。
 - **19 次 claim 前 Studio/CDP 读取失败**（`STUDIO_LIST_FAIL: cdp timeout Runtime.evaluate` 或面板不渲染，rc=3、未耗 claim）。supervisor 用同一隔离画像重启 headed Chrome 后继续；19 个被挡候选后来均成功领取，无重复 claim。未改共享管线、代理、账号或端点。
-- **运行中共享脚本被并行编辑的观测**：12:04–12:27 期间，其他会话改写了 `automation/run-notebooklm-batch.sh`、`run-notebooklm-item.py`、`finish-notebooklm-item.py`、`prune-delivered-notebooklm.py` 并新增 `artifact_storage.py`（对应随后落库的 `7110350`、`2e9518b`）。本批次在 12:24:39 和 12:38:29 各遇到一次驱动 bash 语法错误（`line 215`、`line 223-224`），超级监督器重启浏览器后重跑；12:27 起驱动日志显示 `storage_mode=legacy`，脚本通过 `bash -n`。本会话没有编辑或回退任何共享管线文件。**本轮的 5 条 ready 全部产生于 12:04 共享改动落库前（最后一条 10:04:00 ready），都为原 legacy/PicGo 图床格式；没有混入 Option 1 的 WebP 或 Google Drive 产物。**
+- **运行中共享脚本被并行编辑的观测**：12:04–12:27 期间，其他会话改写了 `automation/run-notebooklm-batch.sh`、`run-notebooklm-item.py`、`finish-notebooklm-item.py`、`prune-delivered-notebooklm.py` 并新增 `artifact_storage.py`（对应随后落库的 `7110350`、`2e9518b`）。本批次在 12:24:39 和 12:38:29 各遇到一次驱动 bash 语法错误（`line 215`、`line 223-224`），超级监督器重启浏览器后重跑；12:27 起驱动日志显示 `storage_mode=legacy`，脚本通过 `bash -n`。本会话没有编辑或回退任何共享管线文件。**本轮的 5 条 ready 全部产生于 12:04 共享脚本开始被改动前（最后一条 10:04:00 ready；相关改动于 12:33、12:58 提交为 `7110350`、`2e9518b`），都为原 legacy/PicGo 图床格式；没有混入 Option 1 的 WebP 或 Google Drive 产物。**
 - 会话内未启用重试；所有 failed 由 `run-notebooklm-item.py` 按 producer 接口记录，保留原 claim 和历史。
 
 ## 已写入收件箱（5 条，其中 4 条通过来源核对）
 
-清单、导图层深与独立核对行见 `ready-verification.json`；全部 `contract_version=2`、`producer_status=ready`。交付到 AI-Life-Mentor `origin/main`；独立核对在 13:34 取到的远端 tip `e871ff6367ca7c884d776391ae5c6d3198a28fae` 上逐条回读字节，5/5 与本地 ready JSON 一致。随后其他会话又推进了主分支，本轮收尾会再次 fetch/合并并核对部署。
+清单、导图层深与独立核对行见 `ready-verification.json`；全部 `contract_version=2`、`producer_status=ready`。交付到 AI-Life-Mentor `origin/main`；独立核对在 13:34 取到的远端 tip `e871ff6367ca7c884d776391ae5c6d3198a28fae` 上逐条回读字节，5/5 与本地 ready JSON 一致。LAG 公共主分支随后也有其他会话的新提交，本轮收尾已先 fetch/合并该提交再推送本记录。
 
 | resource_id | 标题 | ready 文件（相对 Mentor 根） | 来源核对 | 导图层深 |
 | --- | --- | --- | --- | ---: |
