@@ -5,6 +5,8 @@
 // Usage: LAG_CDP_PORT=9222 node nblm-ask.cjs "<prompt>" [--timeout-sec=120]
 // Prints: ANSWERS_BEFORE=<n> / SENT / ANSWERS_AFTER=<n>
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
+const { ANSWER_SELECTOR } = require('./lib/chat-answers.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const prompt = process.argv[2];
 const timeoutSec = Number((process.argv.find((a) => a.startsWith('--timeout-sec=')) || '').split('=')[1] || 120);
@@ -26,7 +28,7 @@ if (!prompt) {
   });
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 90000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });
@@ -48,8 +50,10 @@ if (!prompt) {
     return r.result.value;
   };
 
-  const answerCount = () => evaluate(`(() => [...document.querySelectorAll('[class*=message-content]')]
-    .filter(e => (e.innerText || '').includes('来源边界') && (e.innerText || '').length > 800).length)()`);
+  // Count every assistant card, not only long summaries containing 来源边界. This is the
+  // same predicate nblm-extract-answer.cjs uses; short verification replies must advance
+  // both counters (2026-12-24: the old predicate missed a real 1,344-char confirmation).
+  const answerCount = () => evaluate(`([...document.querySelectorAll(${JSON.stringify(ANSWER_SELECTOR)})].length)`);
 
   const before = await answerCount();
   console.log('ANSWERS_BEFORE=' + before);

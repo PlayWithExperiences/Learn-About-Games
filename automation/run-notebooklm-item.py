@@ -358,7 +358,7 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
     itself is missing is therefore an unreadable channel, and the pre-generation baseline
     refuses an empty answer outright: an empty baseline makes every older card look new.
     """
-    proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json"], timeout=180,
+    proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json"], timeout=660,
                check=False, decode_stage="studio-read")
     payload = studio_payload(proc, what)
     cards = payload["artifacts"]
@@ -372,7 +372,7 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
         # source read must never pass as "empty", so require rc==0 plus a list here;
         # any other shape keeps the old refusal. Notebooks that already hold sources
         # but show zero cards keep the old refusal too (frozen-panel risk).
-        proc_src = run(["node", str(BROWSER / "nblm-list-sources.cjs")], timeout=180,
+        proc_src = run(["node", str(BROWSER / "nblm-list-sources.cjs")], timeout=480,
                        check=False, decode_stage="studio-read")
         try:
             src_payload = json.loads(proc_src.stdout.strip().splitlines()[-1])
@@ -389,7 +389,7 @@ def studio_cards(*, require_items: bool = False, what: str = "studio card list")
 def refresh_studio_list(*, settle_ms: int = 12000) -> list[str]:
     """Force a page reload, then return the freshly rendered card list."""
     proc = run(["node", str(BROWSER / "nblm-studio-list.cjs"), "--json", "--reload",
-                f"--settle-ms={settle_ms}"], timeout=300, check=False, decode_stage="studio-read")
+                f"--settle-ms={settle_ms}"], timeout=900, check=False, decode_stage="studio-read")
     payload = studio_payload(proc, "studio card list after reload")
     if not payload.get("reloaded"):
         # The script only reloads on request; if it says otherwise the panel state is not
@@ -871,20 +871,29 @@ def suspect_verdict_command() -> int:
     return 0
 
 
-def ask_single_source(item: Item, prompt: str, outfile: str, stage: str) -> str:
+def ask_single_source(item: Item, prompt: str, outfile: str, stage: str,
+                      *, min_length: int = 800) -> str:
     """Ask the isolated single-source chat one question; return the extracted answer text.
 
     The ask/extract pair is the same one the summary stage uses, factored out so the
     suspect-term verification below questions the identical grounding instead of
     re-implementing the channel read.
+
+    nblm-ask.cjs and nblm-extract-answer.cjs count every assistant card, not only long
+    summaries containing 来源边界. A short verification reply can omit that heading, so
+    pass min_length=1 for the suspect probe while keeping the long-summary floor (800) for
+    the summary itself. (2026-12-24: the old content filter missed the real 1,344-char
+    Fallout confirmation and failed a valid item.)
     """
-    ask = run(["node", str(BROWSER / "nblm-ask.cjs"), prompt, "--timeout-sec=300"], timeout=400, check=False)
-    before = int(re.search(r"ANSWERS_BEFORE=(\d+)", ask.stdout).group(1)) if "ANSWERS_BEFORE=" in ask.stdout else 0
+    ask = run(["node", str(BROWSER / "nblm-ask.cjs"), prompt, "--timeout-sec=300"], timeout=700, check=False)
+    before_match = re.search(r"ANSWERS_BEFORE=(\d+)", ask.stdout)
+    before = int(before_match.group(1)) if before_match else 0
     if ask.returncode not in (0, 2):
         raise StageError(f"ask failed: {ask.stdout[-400:]} {ask.stderr[-400:]}", stage)
     out = item.dir / outfile
     run(["node", str(BROWSER / "nblm-extract-answer.cjs"), str(out),
-         f"--min-count={before + 1}", "--timeout-sec=420"], timeout=600)
+         f"--min-count={before + 1}", "--timeout-sec=420",
+         f"--min-length={min_length}"], timeout=900)
     return out.read_text(encoding="utf-8")
 
 
@@ -966,7 +975,7 @@ def main() -> int:
             item.note("pre-claim-studio-list", {"cards": len(normalised)})
 
             stage = "deck-availability"
-            probe = run(["node", str(BROWSER / "nblm-deck-available.cjs")], timeout=180, check=False)
+            probe = run(["node", str(BROWSER / "nblm-deck-available.cjs")], timeout=360, check=False)
             try:
                 avail = json.loads(probe.stdout.strip().splitlines()[-1])
             except Exception:
@@ -980,7 +989,7 @@ def main() -> int:
             # visible when the question is sent, i.e. after the claim is spent (observed
             # 2026-09-16: "已达到 AI 用量限额。12:38 PM 之后，所有功能都将可用。"). This probe
             # is a page read: it sends nothing and consumes no quota.
-            chat = run(["node", str(BROWSER / "nblm-chat-available.cjs")], timeout=120, check=False)
+            chat = run(["node", str(BROWSER / "nblm-chat-available.cjs")], timeout=360, check=False)
             try:
                 chat_state = json.loads(chat.stdout.strip().splitlines()[-1])
             except Exception:
@@ -1037,7 +1046,7 @@ def main() -> int:
             item.imported_title = existing[0]
             item.note(stage, {"imported_title": item.imported_title, "reused": True})
         else:
-            proc = run(["node", str(BROWSER / "nblm-add-youtube.cjs"), source_url, "--timeout-sec=180"], timeout=400)
+            proc = run(["node", str(BROWSER / "nblm-add-youtube.cjs"), source_url, "--timeout-sec=180"], timeout=600)
             m = re.search(r"^ADDED: (.+)$", proc.stdout, re.M)
             if not m:
                 raise StageError("source import produced no ADDED line", stage)
@@ -1085,7 +1094,8 @@ def main() -> int:
             probe = (f"只基于当前唯一来源'{item.imported_title}'回答：来源是否提到{'、'.join(suspects)}？"
                      f"如果提到，请引用来源中的原句（含该词）证明；如果没有提到，请明确回答\"来源未提到\"。"
                      f"不要补充外部事实。")
-            probe_answer = ask_single_source(item, probe, "suspect-verify-raw.txt", stage)
+            probe_answer = ask_single_source(item, probe, "suspect-verify-raw.txt", stage,
+                                             min_length=1)
             passed, reason = suspect_evidence_verdict(probe_answer, suspects)
             item.note("summary-suspect-verify", {"terms": suspects, "passed": passed,
                                                  "reason": reason, "answer_chars": len(probe_answer)})
@@ -1105,7 +1115,7 @@ def main() -> int:
         stage = "generation"
         # re-assert isolation immediately before generating: the dialog snapshots the
         # selection when it opens, so this is the last safe moment to guarantee grounding
-        run(["node", str(BROWSER / "nblm-isolate-source.cjs"), keep], timeout=420)
+        run(["node", str(BROWSER / "nblm-isolate-source.cjs"), keep], timeout=600)
         for kind in ("infographic", "mindmap", "slides"):
             try:
                 run(["node", str(BROWSER / "nblm-generate-artifact.cjs"), kind, prompts[kind], keep], timeout=900)
@@ -1116,7 +1126,7 @@ def main() -> int:
                 # ledger and the run report name the throttle instead of an opaque command
                 # failure — that is the signal that stops the rest of the day's batch.
                 if kind == "slides" and re.search(r"no generate button|GEN_FAIL", str(exc)):
-                    gate = run(["node", str(BROWSER / "nblm-deck-available.cjs")], timeout=180, check=False)
+                    gate = run(["node", str(BROWSER / "nblm-deck-available.cjs")], timeout=360, check=False)
                     try:
                         # Local name matters: rebinding `state` here shadows the state
                         # DIRECTORY bound in main(), so the `fail`/`publish` calls that
@@ -1147,9 +1157,9 @@ def main() -> int:
             "slides": item.artifacts_dir / "slides.pptx",
         }
         run(["node", str(BROWSER / "nblm-export-image-artifact.cjs"), item.cards["infographic"], str(files["infographic"]),
-               f"--match-n={item.match_n.get('infographic', 1)}"], timeout=900)
+               f"--match-n={item.match_n.get('infographic', 1)}"], timeout=1200)
         mindmap_proc = run(["node", str(BROWSER / "nblm-export-mindmap.cjs"), item.cards["mindmap"], str(files["mindmap"]), "2664",
-                            f"--match-n={item.match_n.get('mindmap', 1)}"], timeout=900)
+                            f"--match-n={item.match_n.get('mindmap', 1)}"], timeout=1800)
         item.mindmap_verification = mindmap_verification(mindmap_proc.stdout)
         item.note("mindmap-verification", item.mindmap_verification)
         # The deck goes through the page-asset route first: the card's own download control
@@ -1160,12 +1170,12 @@ def main() -> int:
         deck_route = "page-asset-capture"
         try:
             run(["node", str(BROWSER / "nblm-capture-deck.cjs"), item.cards["slides"], str(files["slides"]),
-                 "--timeout-sec=300", f"--match-n={item.match_n.get('slides', 1)}"], timeout=600)
+                 "--timeout-sec=300", f"--match-n={item.match_n.get('slides', 1)}"], timeout=1500)
         except StageError as exc:
             item.note("export-deck-capture", {"fell_back_to_viewer_download": True, "reason": str(exc)[:300]})
             deck_route = "viewer-download"
             run(["node", str(BROWSER / "nblm-export-deck.cjs"), item.cards["slides"], str(deck_dir), "--timeout-sec=300",
-                 f"--match-n={item.match_n.get('slides', 1)}"], timeout=600)
+                 f"--match-n={item.match_n.get('slides', 1)}"], timeout=1500)
             downloaded = [p for p in deck_dir.glob("*.pptx") if not p.name.endswith(".crdownload")]
             if not downloaded:
                 raise StageError("deck download produced no pptx", stage)

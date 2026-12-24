@@ -13,6 +13,7 @@
 // Exit codes: 0 = usable, 3 = chat rate limited, 1 = could not determine.
 // Prints JSON: {"available":bool,"reason":str}
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 
 (async () => {
@@ -26,7 +27,7 @@ const port = process.env.LAG_CDP_PORT || '9222';
     setTimeout(() => rej(new Error('ws open timeout')), 15000);
   });
   let id = 0;
-  const send = (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const onMsg = (ev) => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }

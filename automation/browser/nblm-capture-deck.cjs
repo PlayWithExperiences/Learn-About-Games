@@ -21,6 +21,7 @@
 // Usage:
 //   LAG_CDP_PORT=9222 node nblm-capture-deck.cjs "<card title fragment>" <out-file> [--timeout-sec=240]
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
@@ -69,7 +70,7 @@ function connect(url) {
           if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
         }
       });
-      const send = (method, params = {}, t = 45000) => new Promise((res, rej) => {
+      const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((res, rej) => {
         const msgId = ++id;
         const timer = setTimeout(() => { pending.delete(msgId); rej(new Error('cdp timeout ' + method)); }, t);
         pending.set(msgId, { resolve: res, reject: rej, timer });
@@ -102,7 +103,7 @@ function verifyPptx(file) {
   if (!pageInfo) { console.error('DECK_FAIL: no notebook page target'); exitNow(1); }
   const page = await connect(pageInfo.webSocketDebuggerUrl);
 
-  const evaluate = async (expression, t = 60000) => {
+  const evaluate = async (expression, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => {
     const r = await page.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, t);
     if (r.exceptionDetails) throw new Error('page eval failed: ' + (r.exceptionDetails.text || ''));
     return r.result.value;
@@ -138,7 +139,7 @@ function verifyPptx(file) {
   try {
     try {
       execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs')],
-        { env: process.env, stdio: 'pipe', timeout: 120000 });
+        { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
     } catch { /* the card lookup below reports the real problem */ }
 
     const opened = await evaluate(`(async () => {
@@ -273,7 +274,7 @@ function verifyPptx(file) {
   // buttons and makes the next item's pre-claim deck probe report a false "unavailable".
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs')],
-      { env: process.env, stdio: 'pipe', timeout: 120000 });
+      { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
   } catch { /* the capture already succeeded; this is housekeeping */ }
   console.log('CAPTURED_BYTES:', check.bytes);
   console.log('CONTENT_TYPE:', captured.content_type);

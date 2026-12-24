@@ -17,6 +17,7 @@
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -58,7 +59,7 @@ function makeSend(ws) {
       if (msg.error) p.reject(new Error(msg.error.message)); else p.resolve(msg.result);
     }
   });
-  return (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  return (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });
@@ -84,7 +85,7 @@ function makeSend(ws) {
   // the card lookup fail with a misleading "card not found".
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs')],
-      { env: process.env, stdio: 'pipe', timeout: 120000 });
+      { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
   } catch { /* list tool exits non-zero only when it found nothing; carry on and report below */ }
   list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 

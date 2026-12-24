@@ -11,6 +11,7 @@
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const fs = require('fs');
 const { execFileSync } = require('child_process');
 const path = require('path');
@@ -38,7 +39,7 @@ fs.mkdirSync(outDir, { recursive: true });
   });
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });
@@ -68,7 +69,7 @@ fs.mkdirSync(outDir, { recursive: true });
   // enough on their own — a leftover viewer makes the card lookup fail misleadingly.
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs')],
-      { env: process.env, stdio: 'pipe', timeout: 120000 });
+    { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
   } catch { /* carry on; the lookup below reports the real problem */ }
 
   // return to the list, then open the deck card

@@ -321,3 +321,32 @@ Studio 卡片字符串里，未读徽标 `未读` 夹在图标类名和标题之
   `stdout/stderr` 的 `writableLength` 归零（5 秒兜底）再退出。19 个探针、118 处调用已全部改完。
 - 回归：`tests/automation/browser-exit.test.mjs` 用大于 64 KiB 的真实管道写入验证（静态检查也禁止再出现裸 `process.exit()`）；
   单测入口 `node --test tests/automation/browser-exit.test.mjs`。
+
+## 2026-12-24 补记：大工作本的 CDP 读取超时与短验证回答漏计
+
+- **现象 A**：工作本达到 1,417 张 Studio 卡后，连续 8 条在导出思维导图时失败，错误都是
+  `MINDMAP_FAIL: cdp timeout Runtime.evaluate`；每次失败后下一次 claim 前的 Studio 读卡也超时。
+  真机复现：先导出信息图（成功），紧接着导出已有导图，旧代码在 122.66 s 后失败（子进程读卡 60 s +
+  主进程读卡 60 s）。不是导图不存在，也不是卡片未完成。
+- **根因 A**：各浏览器适配器把单条 CDP 命令超时写死为 45/60/90 s；大列表在查看器关闭或页面重载后
+  首次 `Runtime.evaluate` 需要更久。先超时会让页面继续忙于渲染，紧接的调用再次超时，形成级联失败。
+  同一工作本改长读取后实测：导出后直接读 Studio 列表 150.45 s 成功，强制重载后读列表 165.26 s 成功，
+  「信息图导出→导图导出」链路 200.55 s 成功（导图层深 3、折叠 0、2664×6048、生成 PNG 约 0.98 MB）。
+- **修法 A**：新增 `automation/browser/lib/cdp-timeout.cjs`，所有 `nblm-*.cjs` 与
+  `asset-capture.cjs` 共用可配置默认值 240,000 ms（`LAG_CDP_COMMAND_TIMEOUT_MS`，钳制 1,000–600,000）；
+  导出适配器执行 `nblm-studio-list.cjs` 的子进程上限改为 3×该超时；运行器同步放宽读卡/导出/探测进程的
+  外层超时，避免外层先杀掉仍在等待页面返回的适配器。语义与数据格式未改。
+- **现象 B**：`youtube-6CrX9B3HQAw` 的摘要触发了 Fallout 来源核验，核验回答已经在对话里（1,344 字符，
+  “是的，来源明确提到了 Fallout…”），但前一条 `nblm-ask.cjs` 等待 300 s 后放弃，后续
+  `nblm-extract-answer.cjs` 报 `ANSWERS: 11 | required: 12`，白烧一次 claim。
+- **根因 B**：`nblm-ask.cjs` / `nblm-extract-answer.cjs` 把「回答」定义成“含 `来源边界` 且超过 800 字”的
+  长摘要；短核验回答不含该标题，既不会被计数也不会被抽取。`ask_single_source` 抽取失败发生在摘要核验的
+  短问句上（不是摘要本身）。
+- **修法 B**：新增 `automation/browser/lib/chat-answers.cjs` 提供共享的助手消息选择器
+  `[class*="message-content"][class*="to-user-message-inner-content"]`（排除用户消息）；ask 与 extract
+  统一按全部助手卡片计数/取最新一条。extract 新增 `--min-length=N`：摘要仍默认 800，短核验传 1；
+  等待「条数达到基线+1 且连续三次长度稳定」后再取正文，因此短拒绝（如“来源未提到”）也能被读出。
+- **回归**：`node --test tests/automation/notebooklm-chat-answer.test.mjs tests/automation/notebooklm-cdp-timeout.test.mjs`
+  7 项通过（包括真实 DOM 类名的选择器断言、短回答抽取 fixture、超时默认值与边界、子进程超时配置）；
+  真机只读核对：新选择器看到 10 条助手卡片并包含那条 1,344 字符 Fallout 确认，旧过滤只看到 9 条。
+  该修复不自动重跑历史上已记 failed 的条目。

@@ -13,6 +13,7 @@
 //
 // Usage: LAG_CDP_PORT=9222 node nblm-studio-list.cjs [--json] [--reload] [--settle-ms=N]
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const asJson = process.argv.includes('--json');
 const forceReload = process.argv.includes('--reload');
@@ -30,7 +31,7 @@ const settleMs = Number((process.argv.find((a) => a.startsWith('--settle-ms=')) 
   });
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });

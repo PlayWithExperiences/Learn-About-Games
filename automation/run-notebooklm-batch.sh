@@ -108,9 +108,31 @@ PYNOTE
 
 # A stuck stage (2026-12-04: isolate-source failed 13 times in a row) must stop the batch
 # instead of spending the remaining daily claims on the same broken step.
+#
+# 2026-12-24: the streak must survive driver invocations. A pre-claim Studio block makes
+# this script exit (rc=3 from the item runner); the next supervisor round used to start
+# again with a fresh fail_streak=0, so 8 export failures in one day never tripped the guard.
+# Persist today's stage/count in STATE_DIR and load it on start; a different Beijing day
+# resets it. This is metadata only (date, stage, count), never source text or credentials.
 STOP_AFTER_REPEATED_FAILS="${LAG_STOP_AFTER_REPEATED_FAILS:-3}"
+STREAK_FILE="${LAG_FAIL_STREAK_FILE:-$STATE_DIR/batch-fail-streak.json}"
+RUN_DAY="$(TZ=Asia/Shanghai date '+%Y-%m-%d')"
 fail_stage=""
 fail_streak=0
+if streak_state=$(python3 "$ROOT/automation/fail_streak.py" state --file "$STREAK_FILE" --day "$RUN_DAY" 2>/dev/null); then
+  read -r saved_stage saved_count <<< "$streak_state" || true
+  if [[ "${saved_count:-}" =~ ^[0-9]+$ ]]; then
+    fail_streak="$saved_count"
+  fi
+  if [[ -n "${saved_stage:-}" && "$saved_stage" != "-" ]]; then
+    fail_stage="$saved_stage"
+  fi
+fi
+save_fail_streak() {
+  python3 "$ROOT/automation/fail_streak.py" write --file "$STREAK_FILE" --day "$RUN_DAY" \
+    --stage "$fail_stage" --count "$fail_streak" \
+    || echo "WARN fail_streak_persist_failed (guard continues in memory)"
+}
 
 # Snapshot storage mode once per batch so activating Option 1 mid-batch never mixes storage backends.
 if [[ -z "${LAG_STORAGE_MODE:-}" ]]; then
@@ -137,6 +159,12 @@ echo "BATCH_START $(date '+%Y-%m-%dT%H:%M:%S%z') max_items=$MAX_ITEMS restart_ev
 cp_mode="$(control_plane_mode)"
 if [[ "$cp_mode" == "paused" || "$cp_mode" == "quiet" ]]; then
   echo "BATCH_STOP control_plane_mode=$cp_mode"
+  exit 0
+fi
+
+if [[ "$STOP_AFTER_REPEATED_FAILS" =~ ^[0-9]+$ && "$fail_streak" =~ ^[0-9]+$ ]] \
+   && [[ "$STOP_AFTER_REPEATED_FAILS" -gt 0 && "$fail_streak" -ge "$STOP_AFTER_REPEATED_FAILS" ]]; then
+  echo "BATCH_STOP repeated_stage_failure stage=$fail_stage count=$fail_streak (persisted)"
   exit 0
 fi
 
@@ -201,6 +229,7 @@ while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
       fail_stage="$item_stage"
       fail_streak=1
     fi
+    save_fail_streak
     echo "FAIL_STREAK stage=$item_stage count=$fail_streak"
     if [[ "$fail_streak" -ge "$STOP_AFTER_REPEATED_FAILS" ]]; then
       echo "BATCH_STOP repeated_stage_failure stage=$item_stage count=$fail_streak"
@@ -209,6 +238,7 @@ while [[ "$processed" -lt "$MAX_ITEMS" ]]; do
   else
     fail_stage=""
     fail_streak=0
+    save_fail_streak
   fi
 
   if [[ "$processed" -lt "$MAX_ITEMS" && $(( processed % RESTART_EVERY )) -eq 0 ]]; then

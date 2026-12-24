@@ -123,6 +123,7 @@ async function isolate(rows, keep, { alias = '', beforeToggle, afterClick, dryRu
   // anything else is a real dependency the fixture cannot honour and must stay an error.
   sandbox.require = (specifier) => {
     if (specifier === './lib/exit.cjs') return { exitNow: (code = 0) => sandbox.process.exit(code) };
+    if (specifier === './lib/cdp-timeout.cjs') return { DEFAULT_CDP_COMMAND_TIMEOUT_MS: 240000 };
     throw new Error(`offline fixture cannot require ${specifier}`);
   };
   const context = vm.createContext(sandbox);

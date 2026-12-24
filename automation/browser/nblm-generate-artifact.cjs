@@ -14,6 +14,7 @@
 // Usage:
 //   LAG_CDP_PORT=9222 node nblm-generate-artifact.cjs <infographic|mindmap|slides> "<prompt>" "<keep-source fragment>"
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const type = process.argv[2];
 const prompt = process.argv[3];
@@ -41,7 +42,7 @@ const label = LABELS[type];
 
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 90000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });

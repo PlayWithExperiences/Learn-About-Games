@@ -20,6 +20,7 @@
 // The page must already be showing the artifact (so img-src CSP allows that host).
 // Never prints the URL query string or any credential.
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const fs = require('fs');
 const crypto = require('crypto');
 
@@ -50,7 +51,7 @@ if (!url || !outFile) {
 
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 45000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });

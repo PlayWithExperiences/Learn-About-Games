@@ -30,6 +30,7 @@
 // passes, so the loop stopped after six and left the target plus one other source
 // selected, failing the whole item and costing a claim).
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const keep = process.argv[2];
 const aliasArg = process.argv.find((a) => a.startsWith('--keep-alias='));
@@ -58,7 +59,7 @@ if (!keep) {
 
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });

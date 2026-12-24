@@ -34,6 +34,15 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1205 系统性修复：大工作本 CDP 超时、短核验回答漏计、连败保护跨调用重置（2026-12-24 · 决策：無涘「为什么失败了，系统性修复」｜记录：DSH）
+
+- **根因 1（8 条导图导出 + claim 前 Studio 读卡超时）**：适配器把单条 `Runtime.evaluate` 写死 45/60/90 秒；1417 卡工作本在信息图导出/关闭查看器/重载后首次读卡需 150–165 秒，首读超时后页面仍忙，下一调用再超时级联。新增 `automation/browser/lib/cdp-timeout.cjs` 统一默认 240 秒（`LAG_CDP_COMMAND_TIMEOUT_MS` 可覆盖，1–600 秒），15 个 `nblm-*.cjs` 与 `asset-capture.cjs` 全接入；导出调用的 studio-list 子进程上限改 3×；运行器外层超时同步放宽。**真机只读复测**：修复前信息图→导图 122.66 秒失败；最终代码同链路 168.29 秒成功（导图层深 3、折叠 0、2664×6053）；导出后读列表 150.45 秒、强制重载 165.26 秒均成功（1417 卡）。
+- **根因 2（`youtube-6CrX9B3HQAw` summary 失败）**：ask/extract 旧计数把回答限定为“含 `来源边界` 且 >800 字”，漏掉真实存在且判定通过的 1,344 字 Fallout 核验回答（“是的，来源明确提到了 Fallout…”）；摘要本身已成功。新增 `automation/browser/lib/chat-answers.cjs` 统一选择器（仅助手卡片），ask/extract 共用；extract 增加 `--min-length`（摘要默认 800，核验传 1）。真机只读新选择器数 10 条助手（旧过滤 9 条）并看到该回答；`--suspect-verdict` 实际返回 `passed:true`；真实 extract 在新计数下成功抽取最新摘要。
+- **根因 3（连败保护被重置）**：`fail_streak` 原为 driver 进程内变量，每次 claim 前 Studio 阻断（rc=3、不耗 claim）后 supervisor 重启即归零，导致连续 3 条/全天 8 条导出失败仍未停。新增 `automation/fail_streak.py`，把北京日期、stage、count 原子写入状态目录 `batch-fail-streak.json`（无正文/凭据），`run-notebooklm-batch.sh` 启动读取、失败更新、成功清零，达到阈值时在开浏览器和 claim 前输出 `BATCH_STOP repeated_stage_failure ... (persisted)`。预置 count=3 的隔离测试 rc=0 且立即停，不耗 claim。
+- **验证**：Python 108 tests OK（含 fail_streak 5）；Node automation 22 tests OK（含新 chat-answer 4、cdp-timeout 3，原 isolate DOM 16 通过）；`npm test` 276 tests / 28 files 通过（含 recovery wrapper 2）；`npm run check` 0 errors / 0 warnings；`bash -n` 与全部 `node --check` 通过。浏览器诊断已关闭，未发问、未生成、未领取新 claim。
+- **未做/边界**：上午 9 条 failed 未自动重跑（需逐条授权），既有 ledger、ready 与上午 batch report 未改；修复不改变并发 1、零自动重试与 v2 合同；未跑完整 claim→上传→发布端到端，下一次自然轮或授权重跑再验。工作本仍为 1417 卡 / 429 来源，容量增长需本人决定是否轮换/拆分/清理（单命令上限 600 秒）。
+- 详情：`ProjectInfo/sessions/2026-1224-systemic-recovery.md`；只读诊断证据 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261224T0740-scheduled/diag/`、`diag2/`、`diag3/`。
+
 ## 1000 收集端：导图导出连续超时后主动停批，9 claim 全失败、视频无候选（2026-12-24 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。09:54 在领取第 10 个候选前主动停批：**claim 9/20，ledger ready 0、failed 9，剩余 11**；8 条在 `export` 阶段同为 `MINDMAP_FAIL: cdp timeout Runtime.evaluate`（导图已生成但导出失败，均按技能记 failed），另 1 条 `summary` 仅拿到 11 条回答（要求 ≥12）。全部 9 条 `import-source.reused=false`，来源 420→429（+9）；Studio 卡片 1393→1417（+24，8 条生成×3 张）。没有 ready、上传、交付或可确认可用的新内容；Option 1 上传本轮未被触发。

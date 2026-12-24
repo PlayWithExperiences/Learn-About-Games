@@ -10,6 +10,7 @@
 // A new card can share its exact title with a historical card (2026-09-23); --match-n
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -35,7 +36,7 @@ if (!cardTitle || !outPng) {
   });
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 60000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });
@@ -61,7 +62,7 @@ if (!cardTitle || !outPng) {
   // the 关闭网页查看器 shortcut alone is not enough).
   try {
     execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs')],
-      { env: process.env, stdio: 'pipe', timeout: 120000 });
+    { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
   } catch { /* carry on; the lookup below reports the real problem */ }
 
   const opened = await evaluate(`(async () => {

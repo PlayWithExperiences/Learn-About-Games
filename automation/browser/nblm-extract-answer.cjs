@@ -8,9 +8,13 @@
 // can require that a new one appeared since a recorded baseline.
 //
 // Usage:
-//   LAG_CDP_PORT=9222 node nblm-extract-answer.cjs <out-file> [--min-count=N] [--timeout-sec=420]
+//   LAG_CDP_PORT=9222 node nblm-extract-answer.cjs <out-file> [--min-count=N] [--timeout-sec=420] [--min-length=800]
 //     --min-count=N  wait until at least N answers exist (use the count read before asking)
+//     --min-length=N require the newest answer to have at least N chars (default 800; use 1
+//                    for short verification replies, which may be only "来源未提到")
 const { exitNow } = require('./lib/exit.cjs');
+const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
+const { ANSWER_SELECTOR } = require('./lib/chat-answers.cjs');
 const fs = require('fs');
 const port = process.env.LAG_CDP_PORT || '9222';
 const outFile = process.argv[2];
@@ -20,17 +24,18 @@ const arg = (name, dflt) => {
 };
 const minCount = arg('min-count', 1);
 const timeoutSec = arg('timeout-sec', 420);
+const minLength = arg('min-length', 800);
 
 if (!outFile) {
   console.error('usage: node nblm-extract-answer.cjs <out-file> [--min-count=N] [--timeout-sec=420]');
   exitNow(2);
 }
 
-const ANSWER_EXPR = `(() => {
-  const els = [...document.querySelectorAll('[class*=message-content]')]
-    .filter(e => (e.innerText || '').includes('来源边界') && (e.innerText || '').length > 800);
-  return els;
-})()`;
+// Every assistant card, regardless of summary heading or length. A verification answer is
+// a real assistant card and may be short or omit 来源边界; user prompts are excluded by
+// the to-user-message-inner-content class. Keep this selector shared with nblm-ask.cjs so
+// the ask baseline and extract target always count the same set.
+const ANSWER_EXPR = `([...document.querySelectorAll(${JSON.stringify(ANSWER_SELECTOR)})])`;
 
 (async () => {
   const list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
@@ -45,7 +50,7 @@ const ANSWER_EXPR = `(() => {
 
   let id = 0;
   const pending = new Map();
-  const send = (method, params = {}, t = 90000) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, t = DEFAULT_CDP_COMMAND_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const msgId = ++id;
     const timer = setTimeout(() => { pending.delete(msgId); reject(new Error('cdp timeout ' + method)); }, t);
     pending.set(msgId, { resolve, reject, timer });
@@ -69,7 +74,7 @@ const ANSWER_EXPR = `(() => {
 
   const counts = () => evaluate(`(() => {
     const els = ${ANSWER_EXPR};
-    return { n: els.length, last: els.length ? (els[els.length-1].innerText || '').length : 0 };
+    return { n: els.length, last: els.length ? (els[els.length-1].innerText || '').trim().length : 0 };
   })()`);
 
   const deadline = Date.now() + timeoutSec * 1000;
@@ -78,7 +83,7 @@ const ANSWER_EXPR = `(() => {
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, 5000));
     const now = await counts();
-    if (now.n >= minCount && now.last > 800 && now.last === last.last) {
+    if (now.n >= minCount && now.last >= minLength && now.last === last.last) {
       stable += 1;
       if (stable >= 3) { last = now; break; }
     } else stable = 0;
@@ -103,7 +108,10 @@ const ANSWER_EXPR = `(() => {
     return out;
   })()`);
 
-  if (!text || text.length < 800) { console.error('EXTRACT_FAIL: empty or too short'); exitNow(1); }
+  if (!text || text.trim().length < minLength) {
+    console.error(`EXTRACT_FAIL: empty or shorter than ${minLength} chars`);
+    exitNow(1);
+  }
   fs.writeFileSync(outFile, text);
   console.log('WROTE:', outFile, text.length, 'chars');
   console.log('SECTIONS:', JSON.stringify(['核心问题','案例与迭代','设计取舍','玩家影响','可迁移方法'].filter(s => text.includes(s))));
