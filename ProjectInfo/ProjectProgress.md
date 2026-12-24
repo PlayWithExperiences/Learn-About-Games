@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1000 收集端：导图导出连续超时后主动停批，9 claim 全失败、视频无候选（2026-12-24 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。09:54 在领取第 10 个候选前主动停批：**claim 9/20，ledger ready 0、failed 9，剩余 11**；8 条在 `export` 阶段同为 `MINDMAP_FAIL: cdp timeout Runtime.evaluate`（导图已生成但导出失败，均按技能记 failed），另 1 条 `summary` 仅拿到 11 条回答（要求 ≥12）。全部 9 条 `import-source.reused=false`，来源 420→429（+9）；Studio 卡片 1393→1417（+24，8 条生成×3 张）。没有 ready、上传、交付或可确认可用的新内容；Option 1 上传本轮未被触发。
+- **停止判断**：最后连续 3 个已 claim 候选 `youtube-9O9Q8OVWrFA`、`youtube-r-gxa2Z3rOs`、`youtube-ILFzKNLAwVQ` 同阶段导出失败，全天 8/9 命中；脚本 `STOP_AFTER_REPEATED_FAILS=3` 因每段都先被下一个候选的 claim 前 Studio 读取超时（rc=3、不耗 claim）结束而按调用重置，未自动停。按该保护的本意，本会话不重启绕过，保留余下 11 次 claim。`preflight-after-batch=ready_to_claim`（claimed_today=9）。全批 8 次 claim 前阻断、7 个被挡候选后补齐领取、第 8 个 `youtube-mbOPAHwQmhk` 未领取；未改共享脚本、ledger 或配置。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划 `learning/plan.json` 只有 1 条材料（Venba）且已有 `ready` 视频记录 `venba-video-20261110.json`；重开 headed Chrome 探针通过（1417 卡、187 张视频卡、429 来源、1 个可用「视频概览」控件），`next` 与驱动 rc=0 仍 `no_candidate`；未领取、未生成、未耗视频 quota，未出现配额提示。
+- 独立核对：`ready-verification.json` 中 `ready_audited=0`、`problems=[]`、`all_ok=false`（没有可核对对象）；AI-Life-Mentor 收件箱本轮无新增或变更，未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 清理：`prune-delivered-notebooklm.py --apply` 成功，**0 份移除 / 0 bytes / `issues=[]`**（回执 `retention-20261224T095856656590.json`）；失败目录、报告和 ledger 保留。
+- 待本人定：① 工作本现 1417 卡 / 429 来源，连续导图导出超时，是否轮换、拆分或清理；② 本轮 9 条 failed 是否授权重跑（需逐条 `retry` 旧 `generation_run_id`，本轮未自动重试）；③ 是否授权排查导图导出 CDP 超时、claim 前 Studio 读卡超时及同阶段连败保护跨 driver 计数（共享管线；本轮未改）；上轮来源复用与工作本轮换仍待定。
+- 详情：`ProjectInfo/sessions/2026-1224-collect-resources.md`；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261224T0740-scheduled/batch-report.json`。
+
 ## 1336 收集端：图文 5+15、来源核对 4/5（1 条误复用待隔离）、视频阶段无候选（2026-12-23 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单已启用），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 5、failed 15**；5 份均推到 AI-Life-Mentor `origin/main` 并逐字节核对（5/5），合同复核 5/5、产物 15/15 与上传记录一致（PNG 2720×1530、导图宽 2664、展开深度 3 折叠 0；PPTX 12–14 页且均有中文页面）。**来源核对仅 4/5**：`youtube-WS82R3o2dts` 的 `import-source` 为 `reused=true`，复用了 12-20 `youtube-KbFs9ghIIEI` 失败尝试留下的另一个视频来源；其摘要/产物基于旧来源，摘要引用的不是 WS82 完整标题。已交付的 `notebooklm-resources/2026-1223-0854-design-fundamentals.json` 列为**待消费端 quarantine**，不计入可确认可用的 4 条；未改 ledger/已交付文件。同日另有 1 条 failed（`youtube-lv3YqqWs0qU`）复用 12-22 `youtube-ZLw6Mx5VgaM` 的来源但导出失败，未产生 ready/交付产物；20 次 claim 中 2 次复用、18 次新导入，与来源 402→420 一致。
