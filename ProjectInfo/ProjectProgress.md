@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 2036 收集端：图文 16+4、来源/产物核对 16/16，Option 1 首次自然轮全链通过（2026-12-25 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 16、failed 4、remaining 0**；16 份均推至 AI-Life-Mentor `origin/main` 并逐字节核对（16/16）；合同、来源归属、产物核对均 16/16，思维导图全部展开（深度 3×15、4×1，折叠 0；16 份 PPTX 中文 OCR 均通过）。**Option 1 首次自然轮全链跑通**：图片 WebP 至 `LAG-Images-01`、PPTX 至 Google Drive；独立核对经远端 API 复核。来源 428→448，20/20 新导入、无复用；12 条 URL 占位均正确解析。
+- 失败 4 条：`youtube-bfw5B7wZjrE` / `youtube-lZE7Vv2Opuw` export（deck 回退路径 `card not found`）、`youtube-FEK8Ggg2xxQ` upload（查询 `LAG-Images-01` API EOF）、`youtube-kODJsQGXanU` export（导图 viewer 帧未出现）；均按 producer 记 failed、未自动重试。本轮演示文稿首选页面网络栈抓取对所有进入导出条目回退到查看器下载；该回退保住 16 份。
+- **运行事件**：`youtube-qU2xxIzUlyA` 发布后交付 push 拉取远端遇 `SSL_ERROR_SYSCALL`，ledger 保持 ready；只重跑交付脚本 rc=0，远端回读一致（未重调 NotebookLM）。`library-order.json` 18:31 更新导致原预检第 20 位 `youtube-LnCOkQ-f8AQ` 在 claim 前被拒（未耗 claim）；保存新 `preflight-continuation.json` 后以新首位 `youtube-kODJsQGXanU` 用掉最后 1 次 claim，在 export 失败。3 次 claim 前浏览器阻断（未耗 claim）及 3 次例行重开浏览器均恢复；收尾 1477 卡 / 448 来源。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过，next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` 112 份 / 906,379,264 bytes / `issues=[]`（回执 `retention-20261225T195104049194.json`）；未写 PKM、未建 Issue、未触发 Daily Check-in、未发布网站内容。
+- 待本人定：① 4 条 failed 是否授权逐条 retry；② 工作本 1477 卡 / 448 来源是否轮换或拆分；③ 是否授权排查 deck 首选导出全回退、2 条回退 card not found、1 条图床 API EOF、1 条导图 viewer 帧超时（共享管线本轮未改）。
+- 详情：[sessions/2026-1225-collect-resources.md](sessions/2026-1225-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261225T0740-scheduled/batch-report.json`。
+
 ## 1205 系统性修复：大工作本 CDP 超时、短核验回答漏计、连败保护跨调用重置（2026-12-24 · 决策：無涘「为什么失败了，系统性修复」｜记录：DSH）
 
 - **根因 1（8 条导图导出 + claim 前 Studio 读卡超时）**：适配器把单条 `Runtime.evaluate` 写死 45/60/90 秒；1417 卡工作本在信息图导出/关闭查看器/重载后首次读卡需 150–165 秒，首读超时后页面仍忙，下一调用再超时级联。新增 `automation/browser/lib/cdp-timeout.cjs` 统一默认 240 秒（`LAG_CDP_COMMAND_TIMEOUT_MS` 可覆盖，1–600 秒），15 个 `nblm-*.cjs` 与 `asset-capture.cjs` 全接入；导出调用的 studio-list 子进程上限改 3×；运行器外层超时同步放宽。**真机只读复测**：修复前信息图→导图 122.66 秒失败；最终代码同链路 168.29 秒成功（导图层深 3、折叠 0、2664×6053）；导出后读列表 150.45 秒、强制重载 165.26 秒均成功（1417 卡）。
