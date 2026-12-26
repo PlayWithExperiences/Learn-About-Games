@@ -1,4 +1,5 @@
 @import './pwe.css';
+@import './pwe-components.css';
 
 /* Existing UI names resolve to the shared PWE baseline; content and map semantics stay unchanged; career fills use shared priority tokens. */
 :root {
@@ -112,13 +113,11 @@ a:hover {
 }
 
 .brand {
-  display: flex;
+  display: inline-flex;
   flex: 0 0 auto;
-  align-items: baseline;
-  gap: 0.55rem;
+  align-items: center;
   color: var(--ink);
-  font-weight: 720;
-  letter-spacing: -0.02em;
+  font-weight: 700;
   text-decoration: none;
 }
 

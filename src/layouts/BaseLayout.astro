@@ -1,5 +1,5 @@
 ---
-import { pathsFor } from '../lib/site-path';
+import { joinBase, pathsFor } from '../lib/site-path';
 import { ui, type Locale } from '../i18n/ui';
 import LanguageSwitcher from '../components/LanguageSwitcher.astro';
 import ThemeControl from '../components/ThemeControl.astro';
@@ -34,6 +34,7 @@ const navigation = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width" />
     <meta name="description" content={description} />
+    <link rel="icon" href={joinBase(import.meta.env.BASE_URL, 'favicon.svg')} type="image/svg+xml" />
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.7.0/style.css" />
     <script is:inline>
       try {
@@ -51,9 +52,12 @@ const navigation = [
     <a class="skip-link" href="#main-content">{t.skip}</a>
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="brand" href={path()} aria-label={t.home}>
-          <span>Learn About Games</span>
-          <small>by PlayWithExperiences</small>
+        <a class="brand pwe-subbrand" href={path()} aria-label={t.home}>
+          <img class="pwe-subbrand-mark is-dark" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-dark.svg')} alt="" aria-hidden="true" />
+          <img class="pwe-subbrand-mark is-light" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-light.svg')} alt="" aria-hidden="true" />
+          <span class="pwe-subbrand-parent">PWE</span>
+          <span class="pwe-subbrand-sep" aria-hidden="true"></span>
+          <span class="pwe-subbrand-name">Learn About Games</span>
         </a>
         <nav class="site-nav site-nav--desktop" aria-label={t.navigation}>
           <ul>
