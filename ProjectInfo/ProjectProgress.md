@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1603 收集端：17 次 claim 得 12+5、来源误配在发布前拦下；Studio 空列表停批余 3 条（2026-12-26 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 17/20：**ledger ready 12、failed 5、remaining 3**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（12/12），合同、来源归属、产物核对均 12/12。思维导图全部展开（深度 3×9、4×3，折叠 0，节点 39–121）；12 份 PPTX 11–14 页且中文 OCR 全过（1,570–2,611 字）；信息图均 2720×1530。来源 448→464，12 条 ready 均新导入、无复用（9 条 URL 占位后正确解析）。
+- 失败 5 条：`youtube-B78nGssBCHo` / `youtube-hwVD8aFrgFY` / `youtube-M0uuDsjy4b0` upload（3 条导出已齐，上传遇 GitHub API/SSL EOF）；`youtube-Md8l_GK9Sfg` export（deck 两条路径 `card not found`）；`youtube-V3PiM1y3jRI` isolate-source（**来源误配**：候选与 YouTube oEmbed 标题为 `Ethics in the Game Industry`，复用的旧来源为 `Motherhood in the Game Industry`，摘要与卡片基于错误来源）。第 12 条在导出/发布前人工中止，producer `fail` 记 `isolate-source`，**没有 ready、没有交付误配产物**；已按 producer 保留失败记录，均未自动重试。
+- **运行事件**：第 2 条 `youtube-Zzxf9pWpWx4` 发布后交付 push 报 `SSL_ERROR_SYSCALL`，ledger 保持 ready，08:34 只重跑交付脚本 rc=0 并回读确认（未重调 NotebookLM）。第 12 条后其余候选改走本轮 runs 目录内的来源精确性守卫包装器（`run-item-guarded.py`），遇 `reused=true` 或标题不一致即发布前中止；共享管线未改。第 10 条 Studio 空列表刷新 6 次后恢复；第 6 条后例行重启成功。第 18 条 `youtube-t8vplu0JXR4` claim 前 Studio `panel=true / createButtons=10 / count=0`（未耗 claim），两次有限重开 headed Chrome 并在退出后冷却强制 reload 仍为 0 卡；按运行级 `browser_restart_failed` 停批，未领取第 18–20 条（`t8vplu0JXR4`、`Xl_mWNFpqec`、`GaK69kwk3m4`）。收尾页面仍已登录、来源面板可读（来源 464）；未轮换 Notebook。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过（已登录、视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **84 份 / 641,257,472 bytes / `issues=[]`**（回执 `retention-20261226T160144897982.json`）；失败项与审计记录保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站。
+- 待本人定：① 5 条 failed 是否授权逐条 retry；② 第 18–20 条是否待 Studio 恢复后补跑，约 1500+ 卡 / 464 来源的工作本如何恢复、轮换或拆分；③ 是否授权修共享管线 `source_identity_ok`/`title_matches` 对相近标题误判为同一来源（本轮已在发布前拦下），并排查 deck 首选导出持续回退、上传 SSL EOF 与 Studio 空列表。
+- 详情：[sessions/2026-1226-collect-resources.md](sessions/2026-1226-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261226T0740-scheduled/batch-report.json`。
+
 ## 2036 收集端：图文 16+4、来源/产物核对 16/16，Option 1 首次自然轮全链通过（2026-12-25 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 16、failed 4、remaining 0**；16 份均推至 AI-Life-Mentor `origin/main` 并逐字节核对（16/16）；合同、来源归属、产物核对均 16/16，思维导图全部展开（深度 3×15、4×1，折叠 0；16 份 PPTX 中文 OCR 均通过）。**Option 1 首次自然轮全链跑通**：图片 WebP 至 `LAG-Images-01`、PPTX 至 Google Drive；独立核对经远端 API 复核。来源 428→448，20/20 新导入、无复用；12 条 URL 占位均正确解析。
