@@ -4,6 +4,7 @@ import { ui, type Locale } from '../i18n/ui';
 import LanguageSwitcher from '../components/LanguageSwitcher.astro';
 import ThemeControl from '../components/ThemeControl.astro';
 import '../styles/global.css';
+import '../styles/pwe-matrix.css';
 
 interface Props {
   locale?: Locale;
@@ -46,19 +47,30 @@ const navigation = [
         // Storage is optional; CSS falls back to the system appearance.
       }
     </script>
+    <script is:inline src={joinBase(import.meta.env.BASE_URL, 'brand/pwe-matrix.js')} defer></script>
     <title>{title} | Learn About Games</title>
   </head>
   <body>
     <a class="skip-link" href="#main-content">{t.skip}</a>
     <header class="site-header">
       <div class="site-header__inner">
-        <a class="brand pwe-subbrand" href={path()} aria-label={t.home}>
-          <img class="pwe-subbrand-mark is-dark" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-dark.svg')} alt="" aria-hidden="true" />
-          <img class="pwe-subbrand-mark is-light" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-light.svg')} alt="" aria-hidden="true" />
-          <span class="pwe-subbrand-parent">PWE</span>
+        <div class="brand pwe-subbrand pwe-subbrand-split">
+          <a
+            class="pwe-subbrand-hub-trigger"
+            href="https://playwithexperiences.github.io/"
+            data-pwe-matrix-trigger="learn-about-games"
+            aria-label={locale === 'en' ? 'PWE Artifacts' : 'PWE 制品'}
+          >
+            <img class="pwe-subbrand-mark is-dark" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-dark.svg')} alt="" aria-hidden="true" />
+            <img class="pwe-subbrand-mark is-light" src={joinBase(import.meta.env.BASE_URL, 'brand/compact-on-light.svg')} alt="" aria-hidden="true" />
+            <span class="pwe-subbrand-parent">PWE</span>
+            <span class="pwe-subbrand-caret" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5L6 8l3.5-3.5" /></svg></span>
+          </a>
           <span class="pwe-subbrand-sep" aria-hidden="true"></span>
-          <span class="pwe-subbrand-name">Learn About Games</span>
-        </a>
+          <a class="pwe-subbrand-home" href={path()} aria-label={t.home}>
+            <span class="pwe-subbrand-name">Learn About Games</span>
+          </a>
+        </div>
         <nav class="site-nav site-nav--desktop" aria-label={t.navigation}>
           <ul>
             {navigation.map((item) => (
