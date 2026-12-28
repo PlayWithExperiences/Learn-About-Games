@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1628 收集端：20 次 claim 得 12+8、一条交付补推成功；末三条来源导入无对话框（2026-12-28 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 12、failed 8、remaining 0**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（12/12），合同、来源归属、产物核对均 12/12。思维导图全部展开（深度 3×12，折叠 0，节点 41–66）；12 份 PPTX 11–14 页且中文 OCR 全过（1726–2843 字）；信息图均 2720×1530。Studio 卡 1582→1633；17 条到达导入的候选全部为新导入、无复用（最后 3 条在 claim 后于导入阶段失败）。
+- 失败 8 条：upload ×2（`youtube-nVeihUFtEkg` urlopen SSL EOF；`youtube-YISKcRDcDJg` GitHub Contents API 上传思维导图 PUT EOF），export ×3（`youtube-tSyt0alpoyg` 导图查看器帧未出现；`youtube-u2jP0vTpAow` 演示文稿回退 `card not found`；`youtube-CsEarIi8RCQ` 演示文稿回退 300 秒内无完整 PPTX），import-source ×3（`youtube-2VwTVIEge1g`、`youtube-ZR_JBgNEeVM`、`youtube-1-4oEp9iluE` 浏览器重启后来源导入 `STEP1: no dialog`）。均按 producer 记 failed，未自动重试。
+- **运行事件**：第 14 条 `youtube-_jsHtHZ0PcA` 发布 ready 后单文件交付 push 报 `LibreSSL SSL_ERROR_SYSCALL`，ledger 保持 ready；14:35 仅重跑交付脚本 rc=0 并回读确认（未重调 NotebookLM）；supervisor 的 ready 计数 11 不含该条，最终 ready 与交付均为 12。处理满 6、12、18 条时三次例行重开 headed Chrome 均在第 1 次面板检查恢复；末三条来源导入无对话框，连续 3 条触发 `repeated_stage_failure`，此时 20 次 claim 已用尽。16 条进入导出，演示文稿首选页面抓取均回退查看器下载；14 条导出成功、2 条回退失败。独立核对先遇匿名 GitHub API 403 限流与 SSL EOF，改用已认证 `gh api` 经既有本机代理分两次重查图片，最终 12/12 通过。共享管线未改；来源精确性守卫仍仅在本轮 runs 目录包装器。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过（已登录、视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **84 份 / 654,413,824 allocated bytes / `issues=[]`**（回执 `retention-20261228T162517297360.json`）；失败项与审计记录保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站。
+- 待本人定：① 8 条 failed 是否授权逐条 retry；② 工作本 1633 张卡（起始 1582）是否轮换或拆分；③ 是否授权排查来源导入重启后无对话框、演示文稿抓取持续回退及偶发失败、GitHub 上传/读回 EOF，以及来源标题模糊匹配误复用风险（本轮精确守卫未改共享代码）。
+- 详情：[sessions/2026-1228-collect-resources.md](sessions/2026-1228-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261228T0740-scheduled/batch-report.json`。
+
 ## 1603 收集端：17 次 claim 得 12+5、来源误配在发布前拦下；Studio 空列表停批余 3 条（2026-12-26 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 17/20：**ledger ready 12、failed 5、remaining 3**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（12/12），合同、来源归属、产物核对均 12/12。思维导图全部展开（深度 3×9、4×3，折叠 0，节点 39–121）；12 份 PPTX 11–14 页且中文 OCR 全过（1,570–2,611 字）；信息图均 2720×1530。来源 448→464，12 条 ready 均新导入、无复用（9 条 URL 占位后正确解析）。
