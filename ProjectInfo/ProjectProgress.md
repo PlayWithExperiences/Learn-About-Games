@@ -34,6 +34,17 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 0750 收集端：3 次 claim 全在 import-source 失败；工作本达到来源数量上限，余 17 次未领（2026-12-29 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单 07:10 更新），候选 2454，当日 claim 0。claim 3/20：**ledger ready 0、failed 3、remaining 17**；`youtube-8aXYkOjNsWI`、`youtube-P-WP1yMOkc4`、`youtube-3vct13OhIio` 均在 claim 后于 `import-source` 失败（`nblm-add-youtube.cjs` 报 `STEP1: no dialog`），按 producer 记 failed，未自动重试。
+- **根因确认**：只读诊断见页面文本「此笔记本已达到来源数量上限。升级」，「添加来源」按钮 `disabled=true`，可见对话框 0；来源面板 501 个复选框。不是生成额度提示；昨日末 3 条同因失败，跨全新浏览器重启未恢复。
+- 连续 3 条同阶段失败触发既有连败保护 `repeated_stage_failure` 停批；未领取余下 17 条，未轮换工作本，未改共享管线。
+- 独立核对：0 条 ready 可核对（`ready_audited=0`、`problems=[]`、`all_ok=false`）。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过（已登录、视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **0 份 / 0 bytes / `issues=[]`**（回执 `retention-20261229T074827928174.json`）；未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站。
+- 待本人定：① 工作本 501 个来源已达来源数量上限，是否轮换、拆分或清理既有来源（页面显示「升级」提示，本轮未升级付费、未轮换）；② 本轮 3 条 failed 是否授权在解决容量问题后逐条 retry；③ 昨日 8 条 failed 重试仍待决定。
+- 详情：[sessions/2026-1229-collect-resources.md](sessions/2026-1229-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261229T0740-scheduled/batch-report.json`。
+
 ## 1628 收集端：20 次 claim 得 12+8、一条交付补推成功；末三条来源导入无对话框（2026-12-28 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`，候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 12、failed 8、remaining 0**；12 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（12/12），合同、来源归属、产物核对均 12/12。思维导图全部展开（深度 3×12，折叠 0，节点 41–66）；12 份 PPTX 11–14 页且中文 OCR 全过（1726–2843 字）；信息图均 2720×1530。Studio 卡 1582→1633；17 条到达导入的候选全部为新导入、无复用（最后 3 条在 claim 后于导入阶段失败）。
