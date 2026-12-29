@@ -48,6 +48,18 @@ const port = process.env.LAG_CDP_PORT || '9222';
       awaitPromise: true,
       expression: `(async () => {
         const txt = (el) => (el && el.textContent || '').replace(/\\s+/g,' ').trim();
+        // A freshly rotated notebook has zero sources. On that empty state the slides
+        // create control does not open a generation dialog; clicking it starts a chat
+        // turn ("生成演示文稿") instead (observed 2026-12-30). The gate therefore cannot
+        // judge throttling before the first source is imported, and probing would add
+        // chat noise. Defer instead: the runner re-probes if slide submission fails, so
+        // a real throttle is still classified from UI evidence.
+        const emptyBody = (document.body && document.body.innerText) || '';
+        const visibleSourceBoxes = [...document.querySelectorAll('[role=checkbox], input[type=checkbox]')]
+          .filter(el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).length;
+        if (visibleSourceBoxes === 0 && /(^|\\n)\\s*0\\s*个来源\\s*(\\n|$)/.test(emptyBody)) {
+          return { available: true, deferred: true, reason: 'empty notebook: deck gate deferred until the source is imported', generateButtons: 0 };
+        }
         const findBtn = () => [...document.querySelectorAll('button,[role=button]')]
           .find(b => txt(b).includes('演示文稿') && /create-artifact/.test((b.className||'').toString()));
         // ensure list mode; a viewer left open hides the create buttons
