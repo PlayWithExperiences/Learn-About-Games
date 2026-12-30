@@ -34,6 +34,19 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+
+## 1238 收集端：轮换新工作本后 20 次 claim 得 11+9，来源占位/导出/上传失败分散（2026-12-30 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单 07:10 更新），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 11、failed 9、remaining 0**；11 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（11/11），合同、来源归属、产物核对均 11/11。思维导图全部展开（深度 3×10、4×1，折叠 0，节点 36–72）；11 份 PPTX 7–15 页且中文 OCR 全过（601–2848 字）；信息图均 2720×1530。
+- **工作本轮换**：旧本 `a136176d` 已达来源上限（501 来源，添加来源禁用，页面显示「此笔记本已达到来源数量上限」）。按技能确认无可复用本且可创建后，新建 `f2f44865`「Learn About Games 工作本 2026-12」（0 来源 0 卡片），旧本原样保留。默认 `NOTEBOOK_URL` 改指新本（82c2a21）。
+- **本轮修复（已推送公开主分支）**：空本演示文稿门禁推迟（82c2a21）、思维导图查看器首点丢帧再点一次（5fdfeb5）、演示文稿回退 `card not found` 重载再试（3848444→277df60→6ce6d46；中间一次 CI 因测试文件损坏失败，修正后通过，部署未跳过）。其余共享管线未改。
+- 失败 9 条：export ×3（思维导图首点无查看器 1、思维导图仅 2 层 1、演示文稿回退 card not found 1）、generation ×1（演示文稿报未能生成）、isolate-source ×2（来源 URL 占位 >180 秒不解析）、summary ×1（420 秒后最新回答仅 8 字符）、upload ×1（SSL EOF）、另 1 条 export 因本轮补丁瑕疵（已修复，未 retry）。均按 producer 记 failed，未自动重试。
+- 独立核对：匿名 GitHub API 403 后改用已认证 `gh api` 复查 22 张图，**11/11 全过**；来源归属以 oEmbed/导入/隔离三项为硬条件，摘要是否原样含英文标题仅记录为信息项。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过（视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **77 份（55 artifact + 22 converted-source-png）/ 577,830,912 allocated bytes / `issues=[]`**（回执 `retention-20261230T124809049530.json`）；失败项与审计记录保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站。
+- 待本人定：① 本轮 9 条 failed 是否授权逐条 retry；② 来源 URL 占位长期不解析、演示文稿抓取回退偶发失败、上传 SSL EOF 是否授权继续排查共享管线；③ 更早 failed 的重试授权仍未使用。
+- 详情：[sessions/2026-1230-collect-resources.md](sessions/2026-1230-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261230T0740-scheduled/batch-report.json`。
+
 ## 0750 收集端：3 次 claim 全在 import-source 失败；工作本达到来源数量上限，余 17 次未领（2026-12-29 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单 07:10 更新），候选 2454，当日 claim 0。claim 3/20：**ledger ready 0、failed 3、remaining 17**；`youtube-8aXYkOjNsWI`、`youtube-P-WP1yMOkc4`、`youtube-3vct13OhIio` 均在 claim 后于 `import-source` 失败（`nblm-add-youtube.cjs` 报 `STEP1: no dialog`），按 producer 记 failed，未自动重试。
