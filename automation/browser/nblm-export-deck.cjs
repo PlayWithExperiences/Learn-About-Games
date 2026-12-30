@@ -73,7 +73,7 @@ fs.mkdirSync(outDir, { recursive: true });
   } catch { /* carry on; the lookup below reports the real problem */ }
 
   // return to the list, then open the deck card
-  const opened = await evaluate(`(async () => {
+  const openExpr = `(async () => {
     const t = (e) => (e && e.textContent || '').replace(/\\s+/g,' ').trim();
     const back = [...document.querySelectorAll('button,[role=button]')]
       .find(b => /关闭网页查看器/.test(b.getAttribute('aria-label') || ''));
@@ -103,7 +103,20 @@ fs.mkdirSync(outDir, { recursive: true });
     btn.click();
     await new Promise(r => setTimeout(r, 10000));
     return 'opened';
-  })()`);
+`;
+  let opened = await evaluate(openExpr);
+  if (opened !== 'opened' && /card not found|no open button/.test(String(opened))) {
+    // A failed page-asset capture can leave the panel in a state where the freshly
+    // verified slides card is not found by the fallback lookup (2026-12-30). Reload the
+    // page once to restore the Studio list before declaring the card missing.
+    console.log('OPEN_FIRST:', opened);
+    try {
+      execFileSync(process.execPath, [path.join(__dirname, 'nblm-studio-list.cjs'), '--reload'],
+        { env: process.env, stdio: 'pipe', timeout: DEFAULT_CDP_COMMAND_TIMEOUT_MS * 3 });
+    } catch { /* the retry below reports the real state */ }
+    opened = await evaluate(openExpr);
+    console.log('OPEN_RETRY:', opened);
+  }
   console.log('OPEN:', opened);
   if (opened !== 'opened') { console.error('DECK_FAIL: ' + opened); exitNow(1); }
 
