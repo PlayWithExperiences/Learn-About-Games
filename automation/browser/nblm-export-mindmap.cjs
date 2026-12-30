@@ -89,7 +89,7 @@ function makeSend(ws) {
   } catch { /* list tool exits non-zero only when it found nothing; carry on and report below */ }
   list = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 
-  const opened = await pageEval(`(async () => {
+  const openCardExpr = `(async () => {
     const t = (e) => (e && e.textContent || '').replace(/\\s+/g,' ').trim();
     const panel = document.querySelector('studio-panel');
     if (!panel) return 'no studio panel';
@@ -104,7 +104,9 @@ function makeSend(ws) {
     btn.click();
     await new Promise(r => setTimeout(r, 9000));
     return 'opened';
-  })()`);
+  })()`;
+  const openCard = async () => pageEval(openCardExpr);
+  const opened = await openCard();
   console.log('OPEN:', opened);
   if (opened !== 'opened') { console.error('MINDMAP_FAIL: ' + opened); exitNow(1); }
 
@@ -114,6 +116,7 @@ function makeSend(ws) {
   // was initiated by a public page...", so the toolbar lookup ran against an unrelated
   // document and reported "no expand button" while the viewer was still loading
   // (observed 2026-09-14). Poll until a target actually contains the mind-map document.
+  let lastSeen = [];
   const findViewerTarget = async (timeoutMs = 90000) => {
     const deadline = Date.now() + timeoutMs;
     let seen = [];
@@ -121,6 +124,7 @@ function makeSend(ws) {
       const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
       const candidates = targets.filter((t) => (t.url || '').includes('scf.usercontent'));
       seen = candidates.map((t) => (t.url || '').split('?')[0].split('/').pop());
+      lastSeen = seen;
       for (const cand of candidates) {
         let ws;
         try {
@@ -138,11 +142,23 @@ function makeSend(ws) {
       }
       await new Promise((r) => setTimeout(r, 3000));
     }
-    console.error('MINDMAP_FAIL: no mind-map viewer frame appeared; frames seen: ' + JSON.stringify(seen));
-    exitNow(1);
+    return null;
   };
 
-  const oopif = await findViewerTarget();
+  // A card click on a freshly rendered page can be dropped before the panel is hydrated
+  // (2026-12-30: OPEN: opened but no viewer frame ever appeared, frames seen []). The
+  // card still says nothing about whether the viewer mounted, so when no viewer frame
+  // shows up, click the card once more and give the viewer a second bounded window.
+  let oopif = await findViewerTarget();
+  if (!oopif) {
+    const again = await openCard();
+    console.log('OPEN_RETRY:', again);
+    if (again === 'opened') oopif = await findViewerTarget(60000);
+  }
+  if (!oopif) {
+    console.error('MINDMAP_FAIL: no mind-map viewer frame appeared; frames seen: ' + JSON.stringify(lastSeen));
+    exitNow(1);
+  }
   console.log('VIEWER_TARGET:', (oopif.url || '').split('?')[0].split('/').pop());
   const vWs = await connect(oopif.webSocketDebuggerUrl);
   const vSend = makeSend(vWs);
