@@ -103,7 +103,7 @@ fs.mkdirSync(outDir, { recursive: true });
     btn.click();
     await new Promise(r => setTimeout(r, 10000));
     return 'opened';
-`;
+  })()`;
   let opened = await evaluate(openExpr);
   if (opened !== 'opened' && /card not found|no open button/.test(String(opened))) {
     // A failed page-asset capture can leave the panel in a state where the freshly

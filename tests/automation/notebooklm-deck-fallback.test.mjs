@@ -19,4 +19,6 @@ test('export-deck reloads once when the fallback card lookup is empty', () => {
   const retry = source.indexOf('OPEN_RETRY:');
   assert.ok(first > 0 && retry > first, 'reload retry must be logged after the first attempt');
   assert.match(source, /opened = await evaluate\(openExpr\);\n    console\.log\('OPEN_RETRY:'/);
+}
+  assert.ok(source.includes("  })()`;\n  let opened = await evaluate(openExpr);"), 'open expression must close its async IIFE before evaluation');
 });
