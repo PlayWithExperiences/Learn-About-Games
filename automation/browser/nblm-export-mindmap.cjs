@@ -18,7 +18,9 @@
 // opens the Nth title-matching card (1-based, default 1 = previous behaviour).
 const { exitNow } = require('./lib/exit.cjs');
 const { DEFAULT_CDP_COMMAND_TIMEOUT_MS } = require('./lib/cdp-timeout.cjs');
+const { resolveRasterChromeBinary } = require('./lib/browser-target.cjs');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const port = process.env.LAG_CDP_PORT || '9222';
@@ -35,7 +37,7 @@ if (!cardTitle || !outPng) {
   exitNow(2);
 }
 
-const CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const CHROME = resolveRasterChromeBinary();
 
 function connect(wsUrl) {
   return new Promise((resolve, reject) => {
@@ -252,12 +254,20 @@ function makeSend(ws) {
   const htmlPath = outPng.replace(/\.png$/, '.html');
   fs.writeFileSync(htmlPath, html);
 
-  execFileSync(CHROME, [
-    '--headless', '--disable-gpu', '--hide-scrollbars',
-    '--force-device-scale-factor=1', '--virtual-time-budget=8000',
-    `--screenshot=${outPng}`, `--window-size=${targetWidth},${height}`,
-    'file://' + htmlPath,
-  ], { stdio: 'pipe' });
+  const rasterProfile = fs.mkdtempSync(path.join(os.tmpdir(), 'lag-mindmap-raster-'));
+  try {
+    execFileSync(CHROME, [
+      '--headless', '--disable-gpu', '--hide-scrollbars',
+      '--no-first-run', '--no-default-browser-check',
+      '--disable-sync', '--disable-extensions',
+      `--user-data-dir=${rasterProfile}`,
+      '--force-device-scale-factor=1', '--virtual-time-budget=8000',
+      `--screenshot=${outPng}`, `--window-size=${targetWidth},${height}`,
+      'file://' + htmlPath,
+    ], { stdio: 'pipe' });
+  } finally {
+    fs.rmSync(rasterProfile, { recursive: true, force: true });
+  }
 
   const buf = fs.readFileSync(outPng);
   const isPng = buf.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));

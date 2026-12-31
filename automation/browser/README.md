@@ -8,15 +8,17 @@
 
 ## 文件
 
-- `launch.cjs`：启动持久化 Chrome（`channel: 'chrome'`），监听 CDP 端口，
-  打开起始页后常驻。`--headless` 可切无头（登录态建好后日常用无头）。
+- `launch.cjs`：启动持久化隔离 Chrome（macOS 优先 `channel: 'chrome-beta'`，避免与日常 `Google Chrome.app` 共享 `com.google.Chrome` 标识），监听 CDP 端口，
+  打开起始页后常驻。`--headless` 可切无头（登录态建好后日常用无头）。可通过 `LAG_BROWSER_CHANNEL` 或 `LAG_CHROME_PATH` 覆盖。
 - `cdp.cjs`：原生 CDP 驱动（Node 内置 `fetch` + `WebSocket`，不依赖
   playwright 版本）：`state` / `shot` / `goto <url>` / `eval '<js>' [out]`。
 
 前置：仓库已有 `@playwright/test`（`launch.cjs` 只用它启动一次浏览器，
 之后全走原生 CDP）。`npx playwright install chromium` 按需执行；
-`launch.cjs` 用的是本机真 Chrome（`channel: 'chrome'`），与用户日常
-Chrome 共存（不同的 `--user-data-dir`，互不干扰）。
+`launch.cjs` 通过 `lib/browser-target.cjs` 在 macOS 上优先选用 `Google Chrome Beta.app`
+（`com.google.Chrome.beta`，无 Beta 时顺延 Canary / Dev，最后才回退主 Chrome），
+既保留真实 Google Chrome 兼容性与向前兼容的登录配置，又避免日常 Chrome 关闭后
+点击 Dock 或打开外链时被 macOS 激活到自动化配置。
 
 ## 登录态（只做一次）
 
@@ -350,3 +352,12 @@ Studio 卡片字符串里，未读徽标 `未读` 夹在图标类名和标题之
   7 项通过（包括真实 DOM 类名的选择器断言、短回答抽取 fixture、超时默认值与边界、子进程超时配置）；
   真机只读核对：新选择器看到 10 条助手卡片并包含那条 1,344 字符 Fallout 确认，旧过滤只看到 9 条。
   该修复不自动重跑历史上已记 failed 的条目。
+
+## 2026-12-31 补记：macOS 独立 App 标识隔离（避免 Dock 打开日常 Chrome 被劫持）
+
+- **现象**：当日常 Chrome 已关闭而 NotebookLM 批处理正在后台运行 `launch.cjs` 时，用户从 Dock 或聚焦搜索点击「Google Chrome」，macOS LaunchServices 会发现 `com.google.Chrome` 已有存活进程，直接激活自动化实例并新开窗口，导致用户落入无扩展、未同步的 `~/.local/state/learn-about-games/browser-profile`（看似日常登录态丢失，且误按 `Cmd+Q` 会中断批处理）。
+- **根因**：`--user-data-dir` 只隔离配置目录，不隔离 macOS 的 `CFBundleIdentifier`；`launch.cjs` 使用 `channel: 'chrome'`、且 `nblm-export-mindmap.cjs` 硬编码 `/Applications/Google Chrome.app`（甚至未传临时 `--user-data-dir`），与日常浏览器共享同一 App 标识。
+- **修法**：新增 `automation/browser/lib/browser-target.cjs`：
+  1. macOS 默认优先探测独立 Chrome 渠道（`Google Chrome Beta.app` → `chrome-beta`，顺延 `chrome-canary` / `chrome-dev`），全部缺失时才回退 `channel: 'chrome'` 并向 stderr 告警；支持 `LAG_BROWSER_CHANNEL` / `LAG_CHROME_PATH` 显式覆盖。
+  2. `nblm-export-mindmap.cjs` 改用 `resolveRasterChromeBinary()` 并在每次无头 SVG 栅格化时创建/清理临时 `--user-data-dir`，彻底脱离用户默认配置。
+- **验证**：本机安装官方 `Google Chrome Beta 161.0.8219.4`（`com.google.Chrome.beta` ≥ 既有 159 配置版本），拿 `browser-profile` 隔离副本实测直接复用 NotebookLM 登录态、读出 Studio 面板且无头 PNG 栅格化通过；`tests/lib/notebooklm-browser-launch.test.ts` 与 `tests/automation/notebooklm-browser-target.test.mjs` 守住回归。

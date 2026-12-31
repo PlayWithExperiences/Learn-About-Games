@@ -1,3 +1,7 @@
+## 自动化浏览器独立 App 标识隔离 · 2026-12-31 17:25 +0800 · Antigravity
+
+根治日常 Chrome 关闭后点击 Dock 被 macOS LaunchServices 激活到 `Learn-About-Games` 自动化配置的问题。本机已安装官方 `Google Chrome Beta 161.0.8219.4`（`com.google.Chrome.beta` ≥ 既有 159 配置版本）；新增 `automation/browser/lib/browser-target.cjs`，`launch.cjs` 在 macOS 默认优先选用 `channel: 'chrome-beta'`（顺延 Canary / Dev，支持 `LAG_BROWSER_CHANNEL` / `LAG_CHROME_PATH` 覆盖，缺失才回退主 Chrome 并告警），`nblm-export-mindmap.cjs` 改用同解析器并给无头 SVG 栅格化分配用完即删的临时 `--user-data-dir`。隔离副本端到端实测 `launch.cjs` 直接复用既有 NotebookLM 登录态、读出 Studio 面板（10 按钮 / 111 卡）且 SIGTERM 干净退出；`node:test` 11/11、Vitest 3/3、`astro check` 0 errors/0 warnings 均通过，未干扰当天进行中的第 19–20 条批处理。跨模型复核因本机 Codex 目录权限 / DSH 环境变量 / Claude OAuth 均不可用，当前标待审。
+
 ## 收集端本地集成 2026-12-04T21:10:58.203467+08:00 - Codex / Director
 
 已将已验候选接入当前本地主仓，保留今晚Owner的其它修复。26项离线场景与22项门检查通过，两项包装不重复计数。真实NotebookLM与下一既有07:40自然轮待验，未重跑或公开推送。[本地集成记录](sessions/2026-1204-learning-pipeline-integration.md)。
