@@ -34,6 +34,16 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1750 收集端：20 次 claim 得 18+2，来源与产物核对 18/18，一条交付补推成功（2026-12-31 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单 2026-12-30 18:31 生成），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 18、failed 2、remaining 0**；18 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（18/18），合同、来源归属、产物核对均 18/18。思维导图全部展开（深度 3×17、4×1，折叠 0，节点 33–61）；18 份 PPTX 6–15 页且中文 OCR 全过（916–3878 字）；信息图均 2720×1530。
+- 工作本：复用 f2f44865「Learn About Games 工作本 2026-12」（开始 19 来源/51 卡，结束 39 来源；未轮换）；20 条到达导入的候选全部新导入、无复用（5 条 URL 占位后正确解析）。
+- 失败 2 条：export ×1（`youtube-0GROVGdetG4` 导图查看器首点无帧、再点 `card not found`）；upload ×1（`youtube-j-5BaEoSU8Y` 三项已导出，上传导图 WebP 时 GitHub Contents API PUT EOF）。均按 producer 记 failed，未自动重试。
+- **运行事件**：第 14 条 `youtube-YHbZJeeZ1aw` 发布 ready 后交付 push 报 `SSL_ERROR_SYSCALL`，仅重跑交付脚本 rc=0 并回读确认（未重调 NotebookLM）；处理满 6、12、18 条时三次例行重开 headed Chrome 均首次恢复；19 条进入导出示文稿的候选全部回退查看器下载并成功导出；来源身份守卫未触发中止。独立核对首轮 1 条导图下载 `IncompleteRead`，经已认证 `gh api` 复查通过，最终 18/18。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；只读探针通过（视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **126 份（90 artifact + 36 converted-source-png）/ 985,247,744 allocated bytes / `issues=[]`**（回执 `retention-20261231T174319329862.json`）；失败项与审计记录保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站。
+- 待本人定：① 本轮 2 条 failed 是否授权逐条 retry；② 演示文稿首选抓取持续回退、导图导出丢帧与 GitHub 上传 EOF 是否授权排查共享管线；③ 更早 failed 的重试授权仍未使用。
+- 详情：[sessions/2026-1231-collect-resources.md](sessions/2026-1231-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20261231T0740-scheduled/batch-report.json`。
 
 ## 1238 收集端：轮换新工作本后 20 次 claim 得 11+9，来源占位/导出/上传失败分散（2026-12-30 · 决策：無涘长期授权｜记录：DSH）
 
