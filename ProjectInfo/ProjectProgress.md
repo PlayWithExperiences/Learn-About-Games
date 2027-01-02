@@ -38,6 +38,17 @@ runtime53addcb经具体批准及必要AA验证修正发布，run42828249384成�
 
 # ProjectProgress
 
+## 1315 收集端：20 次 claim 跑满，19 ready / 1 failed，来源与产物核对 19/19（2027-01-02 · 决策：無涘长期授权｜记录：DSH）
+
+- 预检 `ready_to_claim`，`order=library`（公共库选题清单 2027-01-02 07:11 生成），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 19、failed 1、remaining 0**；19 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（19/19），合同、来源归属、产物核对均 19/19（信息图 2720×1530、导图宽 2664、展开深度 3×14 / 4×5 折叠 0、PPTX 5–15 页中文 OCR 全过）。
+- 工作本：复用 f2f44865「Learn About Games 工作本 2026-12」（开始 39 来源/111 卡，结束 58 来源/168 卡；未轮换）；19 条 ready 全部新导入、无复用（3 条 URL 占位，后两条正确解析）。
+- 失败 1 条：`youtube-htUPKDA50ts` 在 isolate-source 阶段失败——导入后来源标题仍为 URL 占位，隔离脚本按别名匹配 0 个来源（total 40）；按 producer 记 failed，未自动重试。
+- **运行事件**：处理满 6、12、18 条时三次例行重开 headed Chrome 均首次恢复；无 claim 前阻塞、无交付失败；19 条进入演示文稿导出的候选全部回退查看器下载并成功导出；独立核对首轮 38 项图片下载因本机网络失败，有界重查改用已认证 `gh api` 取回 38/38，最终 `all_ok=true`、`problems=[]`。
+- 视频阶段 `no_candidate`（0 ready / 0 failed）：计划仅 Venba 且已有 ready 视频记录；Studio 面板归位重载后只读探针通过（视频概览控件 1 个可用），next/batch 均 `no_candidate`，未领取、未生成；待下载暂存 0 项。
+- 清理：`prune --apply` **133 份（95 artifact + 38 converted-source-png）/ 1,025,593,344 allocated bytes / `issues=[]`**（回执 `retention-20270102T131419199101.json`）；失败项与审计记录保留。未写 PKM、未建 Issue、未触发 Daily Check-in、未发布收集内容到公开网站；未改共享管线、未新增排程或付费服务。
+- 待本人定：① 本轮 1 条 failed 是否授权逐条 retry；② 演示文稿首选抓取 19/19 回退与首轮图片下载网络失败是否授权排查共享管线；③ 更早 failed 的重试授权仍未使用。
+- 详情：[sessions/2027-0102-collect-resources.md](sessions/2027-0102-collect-resources.md)；报告 `~/.local/state/learn-about-games/notebooklm-daily/runs/batch-20270102T0740-scheduled/batch-report.json`。
+
 ## 1750 收集端：20 次 claim 得 18+2，来源与产物核对 18/18，一条交付补推成功（2026-12-31 · 决策：無涘长期授权｜记录：DSH）
 
 - 预检 `ready_to_claim`，`order=library`（公共库选题清单 2026-12-30 18:31 生成），候选 2454，当日 claim 0。claim 20/20 用尽：**ledger ready 18、failed 2、remaining 0**；18 份全部推到 AI-Life-Mentor `origin/main` 并逐字节核对（18/18），合同、来源归属、产物核对均 18/18。思维导图全部展开（深度 3×17、4×1，折叠 0，节点 33–61）；18 份 PPTX 6–15 页且中文 OCR 全过（916–3878 字）；信息图均 2720×1530。
